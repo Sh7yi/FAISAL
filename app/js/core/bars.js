@@ -1,0 +1,24 @@
+import {binOf,BIN} from './util.js';
+export const newBar=(t,p)=>({t,o:p,h:p,l:p,c:p,v:0,b:0,n:0,mx:0,dlo:0,dhi:0,cells:null,src:'trades',full:false,split:true});
+// cells: Map(bin -> [sell volume at bid, buy volume at ask]).
+export function addTrade(r,p,q,s,k){if(r.n===0){r.o=r.h=r.l=p}if(p>r.h)r.h=p;if(p<r.l)r.l=p;r.c=p;r.v+=q;if(s>0)r.b+=q;r.n++;if(q>r.mx)r.mx=q;const d=2*r.b-r.v;if(d<r.dlo)r.dlo=d;if(d>r.dhi)r.dhi=d;const c=r.cells??=new Map,i=binOf(k);let e=c.get(i);if(!e)c.set(i,e=[0,0]);e[s>0?1:0]+=q}
+export function merge(a,b){if(!a.n&&!a.v){Object.assign(a,b,{t:a.t,cells:b.cells?new Map([...b.cells].map(([k,v])=>[k,[v[0],v[1]]])):null});return a}
+  const d0=2*a.b-a.v;if(b.h>a.h)a.h=b.h;if(b.l<a.l)a.l=b.l;a.c=b.c;if(d0+b.dlo<a.dlo)a.dlo=d0+b.dlo;if(d0+b.dhi>a.dhi)a.dhi=d0+b.dhi;a.v+=b.v;a.b+=b.b;a.n+=b.n;if(b.mx>a.mx)a.mx=b.mx;a.split=a.split&&b.split;a.full=a.full&&b.full;if(b.src!==a.src)a.src='mixed';
+  if(b.cells){a.cells??=new Map;for(const[k,v]of b.cells){const e=a.cells.get(k);if(e){e[0]+=v[0];e[1]+=v[1]}else a.cells.set(k,[v[0],v[1]])}}else a.part=true;if(!b.cells)a.nocells=true;return a}
+export function aggregate(mins,tf,offset=0){const o=[];let c=null;for(const m of mins){const t=Math.floor((m.t-offset)/tf)*tf+offset;if(!c||c.t!==t){c=newBar(t,m.o);c.full=true;o.push(c);const n0={...c};merge(c,m);c.t=n0.t;if(!m.cells)c.nocells=true}else merge(c,m)}return o}
+// Bars from raw trades. mode: time (ms), tick (count), volume (oz), range (cents)
+export function fromTrades(T,mode,size,from=0){const o=[];let c=null;for(let i=0;i<T.length;i++){const x=T[i];if(x.t<from)continue;const k=Math.round(x.p*100);let nw=!c;if(c){if(mode==='time')nw=Math.floor(x.t/size)*size!==c.t;else if(mode==='tick')nw=c.n>=size;else if(mode==='volume')nw=c.v>=size;else nw=Math.max(c.h,x.p)-Math.min(c.l,x.p)>size/100+1e-9}
+    if(nw){c=newBar(mode==='time'?Math.floor(x.t/size)*size:x.t,x.p);c.full=true;o.push(c)}addTrade(c,x.p,x.q,x.s,k)}return o}
+// Volume profile over bars. step in bins. Exact when bars carry cells; otherwise a bar's volume is spread over its range and the result is marked approximate. u is volume whose buy/sell side is unknown: it is never split.
+export function profile(bars,step=1,va=.7){const m=new Map;let approx=0,tot=0;const add=(i,s,b,u=0)=>{const j=Math.floor(i/step)*step;let e=m.get(j);if(!e)m.set(j,e=[0,0,0]);e[0]+=s;e[1]+=b;e[2]+=u};
+  for(const r of bars){tot+=r.v;if(r.cells&&!r.nocells){for(const[k,v]of r.cells)add(k,v[0],v[1])}else if(r.v>0){approx+=r.v;const a=binOf(Math.round(r.l*100)),z=binOf(Math.round(r.h*100)),n=z-a+1;for(let i=a;i<=z;i++)r.split?add(i,(r.v-r.b)/n,r.b/n):add(i,0,0,r.v/n)}}
+  const L=[...m].map(([k,v])=>({k,s:v[0],b:v[1],u:v[2],v:v[0]+v[1]+v[2]})).sort((x,y)=>x.k-y.k);if(!L.length)return null;let p=0;L.forEach((x,i)=>{if(x.v>L[p].v)p=i});let lo=p,hi=p,acc=L[p].v;const T=L.reduce((s,x)=>s+x.v,0),g=va*T;
+  while(acc<g-1e-9&&(lo>0||hi<L.length-1)){const u=hi<L.length-1?L[hi+1].v:-1,d=lo>0?L[lo-1].v:-1;if(u>=d)acc+=L[++hi].v;else acc+=L[--lo].v}
+  const sm=L.map((x,i)=>{let s=0,n=0;for(let j=Math.max(0,i-2);j<=Math.min(L.length-1,i+2);j++){s+=L[j].v;n++}return s/n}),hvn=[],lvn=[],mx=Math.max(...sm);for(let i=3;i<L.length-3;i++){const w=sm.slice(i-3,i+4);if(sm[i]===Math.max(...w)&&sm[i]>.55*mx)hvn.push(L[i].k);if(sm[i]===Math.min(...w)&&sm[i]<.25*mx)lvn.push(L[i].k)}
+  const P=k=>(k+step/2)*BIN/100;return{levels:L,step,poc:P(L[p].k),vah:(L[hi].k+step)*BIN/100,val:L[lo].k*BIN/100,total:T,approx:tot?approx/tot:0,hvn:hvn.map(P),lvn:lvn.map(P),max:L[p].v,price:P}}
+// Footprint reading of one bar. step in bins, ratio e.g. 3 = 300 percent. Diagonal: buy at a level against sell one level lower.
+export function footprint(r,step=1,ratio=3,minV=0){if(!r.cells)return null;const m=new Map;for(const[k,v]of r.cells){const j=Math.floor(k/step)*step;const e=m.get(j);if(e){e[0]+=v[0];e[1]+=v[1]}else m.set(j,[v[0],v[1]])}
+  const L=[...m].map(([k,v])=>({k,s:v[0],b:v[1],v:v[0]+v[1],ib:false,is:false,h:0,zero:v[0]===0||v[1]===0})).sort((a,b)=>b.k-a.k),at=new Map(L.map(x=>[x.k,x]));let poc=L[0];
+  for(const x of L){if(x.v>poc.v)poc=x;const dn=at.get(x.k-step),up=at.get(x.k+step);if(x.b>0&&x.b>=minV&&dn&&x.b>=ratio*Math.max(dn.s,1e-9)&&dn.s>=0)x.ib=dn.s>0||x.b>=minV;if(x.s>0&&x.s>=minV&&up&&x.s>=ratio*Math.max(up.b,1e-9))x.is=true;x.h=x.v>0?(x.b-x.s)/x.v:0}
+  const st=[];for(const f of['ib','is']){let run=[];const flush=()=>{if(run.length>=3)st.push({side:f==='ib'?1:-1,hi:run[0].k,lo:run[run.length-1].k,n:run.length});run=[]};for(let i=0;i<L.length;i++){if(L[i][f]&&(!run.length||run[run.length-1].k-step===L[i].k))run.push(L[i]);else{flush();if(L[i][f])run.push(L[i])}}flush()}
+  const T=L[0],B=L[L.length-1];return{levels:L,poc:poc.k,step,stacked:st,unfinishedHigh:T.s>0&&T.b>0,unfinishedLow:B.s>0&&B.b>0,delta:2*r.b-r.v}}
