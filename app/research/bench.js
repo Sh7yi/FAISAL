@@ -15,6 +15,8 @@ $('go').onclick=collect;$('go2').onclick=()=>collect(0,older);$('stop').onclick=
 $('s2').onclick=async()=>(await import('./scalp2.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('s3').onclick=async()=>(await import('./scalp3.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('s4').onclick=async()=>(await import('./scalp4.js')).run($('o'),say).catch(e=>say('error '+e.message));
+$('ed').onclick=async()=>(await import('./edge.js')).search($('o'),say).catch(e=>say('error '+e.message));
+for(const p of['check','last'])$(p).onclick=async()=>(await import('./edge.js')).check($('o'),say,$('ids').value.split(/\s+/).filter(Boolean),p).catch(e=>say('error '+e.message));
 $('sc').onclick=async()=>(await import('./scalp.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('rg').onclick=async()=>(await import('./feat.js')).range($('o'),say).catch(e=>say('error '+e.message));
 keys().then(k=>say(k.length+' hours are stored'));if(location.hash==='#go')collect();if(location.hash==='#old')collect(0,older);
