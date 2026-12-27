@@ -15,8 +15,8 @@ export class Feed{
   state(s,m=''){if(this.st!==s||m){this.st=s;this.on.status?.(s,m)}}
   open(){this.kill();this.state('connecting');this.buf=[];this.synced=false;this.stats.since=this.now();this.lastMsg=this.now();
     this.urls.forEach((u,i)=>{let s;try{s=new this.WS(u)}catch(e){return this.fail('cannot open: '+e.message)}this.socks.push(s);s.onopen=()=>{this.sub(s,i)};s.onmessage=e=>{const d=e.data;this.lastMsg=this.now();this.stats.msgs++;this.stats.bytes+=d.length;if(d==='pong')return;let j;try{j=JSON.parse(d)}catch{return}try{this.msg(j,i)}catch(x){this.on.error?.(x)}};s.onclose=()=>this.fail('connection closed');s.onerror=()=>this.fail('connection error')});
-    clearInterval(this.iv);this.iv=setInterval(()=>this.beat(),5000)}
-  beat(){const idle=this.now()-this.lastMsg;if(idle>20000)return this.fail('no data for '+Math.round(idle/1000)+' s');this.hb=(this.hb||0)+1;if(this.hb%4)return;const p={bybit:'{"op":"ping"}',okx:'ping',hyper:'{"method":"ping"}'}[this.id];if(p)for(const s of this.socks)if(s.readyState===1)s.send(p)}
+    clearInterval(this.iv);this.iv=setInterval(()=>this.beat(),4000)}
+  beat(){const idle=this.now()-this.lastMsg;if(idle>20000)return this.fail('no data for '+Math.round(idle/1000)+' s');this.hb=(this.hb||0)+1;if(idle<3500&&this.hb%4)return;/* a silent line is asked at once, so quiet is not mistaken for broken */const p={bybit:'{"op":"ping"}',okx:'ping',hyper:'{"method":"ping"}'}[this.id];if(p)for(const s of this.socks)if(s.readyState===1)s.send(p)}
   fail(why){if(this.stop||this.failing)return;this.failing=true;this.stats.drops++;this.dropAt=this.lastMsg;this.kill();clearInterval(this.iv);const w=Math.min(30000,500*2**this.retry++)*(.8+Math.random()*.4);this.state('down',why);this.rt=setTimeout(()=>{this.failing=false;if(!this.stop)this.open()},w)}
   up(){this.retry=0;if(this.dropAt){this.on.gap?.({from:this.dropAt,to:this.now(),why:'connection'});this.dropAt=0}this.state('live')}
   resync(why){this.stats.resync++;this.synced=false;this.buf=[];this.state('syncing',why);this.on.gap?.({from:this.now(),to:this.now(),why:'order book: '+why});if(this.id==='binance')this.snapBin();else this.fail(why)}
