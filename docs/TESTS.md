@@ -7,9 +7,9 @@ Run on 27 December 2026. Only tests that were executed are listed. Prices in the
 | `core.test.mjs` | bars, CVD, footprint, profile, 25 indicators against an independent Python version | 15 of 15 |
 | `detect.test.mjs` | first set of events, including quiet markets | 9 of 9 |
 | `feeds.test.mjs` | four exchanges: book equality, trade side, gaps, duplicates, reconnect | 13 of 13 |
-| `phase2.test.mjs` | 14 new events, trade costs, VPIN, event outcomes, no look into the future, regime, brief, similar moments, gold calendar | 23 of 23 |
+| `phase2.test.mjs` | 14 new events, trade costs, VPIN, event outcomes, no look into the future, regime, brief, similar moments, gold calendar | 24 of 24 |
 | `recorder.test.mjs` | recording equals the exchange, key and origin checks, alerts, restart, damaged file, low disk space | 7 of 7 |
-| `phone_test.py` | every page by tapping at iPhone size, all workspaces, alerts, replay, paper trades, research, closed market, lost connection, four screen sizes | 41 of 41 |
+| `phone_test.py` | every page by tapping at iPhone size, all workspaces, alerts, replay, paper trades, research, closed market, lost connection, four screen sizes | 42 of 42 |
 | `passes.py` | nine separate passes, see below | 49 of 49 |
 | `quant_pass.mjs` | event research on random prices: 680 events, 18 tests | no false claim |
 
@@ -27,7 +27,7 @@ These were done by one developer (Claude) from ten points of view, not by ten pe
 9. **Risk specialist:** size, loss and target equal an independent calculation in four cases; no advice and no promise in the text.
 10. **Quality tester:** about 1,000 random taps in portrait and landscape without an error.
 
-Found and fixed in these passes: a crash of the brief with very little data, a blank start after a code change, wrong plural, weak contrast in the light theme, a cut price column in landscape, "NaN" when a book is missing, slow short bars.
+Found and fixed in these passes: a crash of the brief with very little data, a blank start after a code change, wrong plural, weak contrast in the light theme, a cut price column in landscape, "NaN" when a book is missing, slow short bars. Found on real data afterwards and fixed: the brief judged 90-minute-old data as if it were new, and called 0.17 ounces of buying "pressure".
 
 ## Speed, measured in Chromium on a two-core cloud machine
 Chart drawing 3.8 ms usual with 10 minutes on screen; 15.6 ms usual and 24.8 ms slow with three hours of heatmap and 97,000 trades. 10% of one core in use. An iPhone was not measured.
