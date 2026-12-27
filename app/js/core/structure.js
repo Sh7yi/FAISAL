@@ -8,7 +8,7 @@ export function equals(S,tol){const o=[];for(const k of[1,-1]){const a=S.filter(
 const R=(M,a,b)=>{let h=-Infinity,l=Infinity;for(const m of M)if(m.t>=a&&m.t<b){if(m.h>h)h=m.h;if(m.l<l)l=m.l}return h>-Infinity?{h,l}:null};
 // Key levels from minute bars. A range is reported only when minute data covers its start.
 export function levels(M,now,or=30){const o=[],first=M.length?M[0].t:Infinity,add=(n,p,g)=>o.push({n,p,g});const d=dayStart(now),w=weekStart(now);const put=(r,a,b,g)=>{if(r){add(a,r.h,g);add(b,r.l,g)}};
-  if(first<=d-864e5)put(R(M,d-864e5,d),'Prev day high','Prev day low','day');if(first<=w-7*864e5)put(R(M,w-7*864e5,w),'Prev week high','Prev week low','week');
-  for(const id in SESSIONS){const s=session(id,now);if(!s.weekday||first>s.start)continue;put(R(M,s.start,Math.min(s.end,now+1)),s.name+' high',s.name+' low','session');if(id!=='asia'&&now>=s.start+or*6e4)put(R(M,s.start,s.start+or*6e4),s.name+' '+or+'m range high',s.name+' '+or+'m range low','opening')}return o}
+  if(first<=d-864e5)put(R(M,d-864e5,d),'Yesterday\'s highest','Yesterday\'s lowest','day');if(first<=w-7*864e5)put(R(M,w-7*864e5,w),'Last week\'s highest','Last week\'s lowest','week');
+  for(const id in SESSIONS){const s=session(id,now);if(!s.weekday||first>s.start)continue;put(R(M,s.start,Math.min(s.end,now+1)),s.name+' high',s.name+' low','session');if(id!=='asia'&&now>=s.start+or*6e4)put(R(M,s.start,s.start+or*6e4),s.name+' first '+or+' min high',s.name+' first '+or+' min low','opening')}return o}
 export const fib=(a,b)=>[0,.236,.382,.5,.618,.786,1].map(r=>({r,p:b+(a-b)*r}));
 export const round=(lo,hi,s)=>{const o=[];for(let p=Math.ceil(lo/s)*s;p<=hi;p+=s)o.push(p);return o};

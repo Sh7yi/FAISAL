@@ -33,3 +33,8 @@ for r in rows:
     c=r[3]; md.append(f"| {TN.get(r[0]) or B.get(r[0],r[0])} | {r[2]} | "+(' / '.join('–' if len(x)<5 or not x[1] else f"{x[4]*100:.0f}%" for x in c))+f" | {f(c[2][2]) if len(c[2])>5 else '–'} | "+' / '.join(f(x[8])+'×' if len(x)>8 and x[8] else '–' for x in c[:3])+f" | {G.get(r[1]) if r[0] not in B else 'comparison'} |")
 mf=['| Feature | Direction | Size beyond expected | Result |','|---|---|---|---|']+[f"| {a} | {f(b,'{:+.3f}')} | {f(c,'{:+.3f}')} | {v} |" for a,b,c,v in out]
 open('/tmp/tab_events.md','w').write('\n'.join(md)); open('/tmp/tab_feats.md','w').write('\n'.join(mf))
+
+# The app shows the ideas in plain words.
+P=json.load(open(__file__.replace('pack_scores.py','plain_ideas.json')));S=json.load(open('/home/claude/atlas/app/data/scores.json'));F=S['feats'];F.update({k:P[k] for k in('text','note','untested')})
+for r in F['rows']:r[0]=P['names'].get(r[0],r[0])
+json.dump(S,open('/home/claude/atlas/app/data/scores.json','w'),ensure_ascii=False,separators=(',',':'))

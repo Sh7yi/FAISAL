@@ -8,14 +8,14 @@ export function met(q,c){const{e,r,m,E}=c,p=r.c,b=c.pp??p,v=+q.v;switch(q.k){cas
   // An event counts for two minutes, so that a rule can join it with another event or a price condition.
   if(EV[q.k]){const n=e.lastSec,ok=x=>EV[q.k].includes(x.type)&&(!q.s||x.side===+q.s);return!!E&&(ok(E)||e.det.ev.slice(-40).some(x=>n-x.t<=12e4&&ok(x)))}return false}
 // Filter by the condition of the market in the last hour.
-export const MARKET={trend:['only in a trend',['up','down']],side:['only when it moves sideways',['range','quiet']],wild:['only when it is volatile',['wild','up','down']]};
+export const MARKET={trend:['only when the price goes one way',['up','down']],side:['only when the price goes sideways',['range','quiet']],wild:['only when the price jumps a lot',['wild','up','down']]};
 // Goes through the rules after every second (E null) and after every event. Returns the rules that fire and marks them.
 export function run(rules,c,{now=Date.now(),open=()=>true}={}){const o=[],{r,E}=c;if(!r||!(r.c>0))return o;for(const a of rules){if(!a.on||now-(a.last||0)<(a.cool||5)*6e4)continue;const ev=a.c.some(q=>EV[q.k]);if(E?!ev:ev)continue;if(E&&!a.c.some(q=>EV[q.k]?.includes(E.type)&&(!q.s||E.side===+q.s)))continue;if(a.sess&&!open(a.sess,now))continue;if(a.mk&&c.regime){const g=c.regime();if(!g||!MARKET[a.mk][1].includes(g))continue}
     // Silent until the price has moved away from the last alert of the same rule.
     if(a.lp&&a.move&&Math.abs(r.c-a.lp)<a.move)continue;if(!a.c.every(q=>met(q,c)))continue;a.last=now;a.lp=r.c;if(a.once)a.on=false;o.push(a)}return o}
 
 // ---------- priorities, joining, usefulness ----------
-export const PRI={high:['Important','Sound, vibration and a message that stays'],normal:['Normal','Sound and a short message'],low:['Quiet','Only written into the list']};
+export const PRI={high:['Important','Sound, vibration, and the message stays on the screen'],normal:['Normal','Sound and a short message'],low:['Quiet','No sound. Only written into the list']};
 const rank={high:2,normal:1,low:0};
 // Several rules that fire within 20 seconds and 50 cents are one alert. Returns the entry and whether it must be announced.
 export function merge(log,x){const l=log.find(y=>x.t-y.t<=20000&&x.t>=y.t&&Math.abs(y.p-x.p)<=.5);if(l){const up=rank[x.pri||'normal']>rank[l.pri||'normal'];if(!l.n.split(' + ').includes(x.n))l.n+=' + '+x.n;l.ids=[...new Set([...(l.ids||[]),...(x.ids||[])])];if(up)l.pri=x.pri;return{e:l,tell:up,joined:true}}log.unshift(x);return{e:x,tell:true,joined:false}}
@@ -23,7 +23,7 @@ export function merge(log,x){const l=log.find(y=>x.t-y.t<=20000&&x.t>=y.t&&Math.
 export const AT=[5,15,60];
 export function follow(log,M,now){if(M.length<120)return 0;const ix=new Map(M.map((m,i)=>[m.t,i]));let k=0;for(const x of log){x.o??={};const b=Math.floor(x.t/6e4)*6e4,i=ix.get(b);if(i===undefined)continue;for(const h of AT){if(x.o[h]!==undefined||now<x.t+(h+1)*6e4)continue;const j=ix.get(b+h*6e4);if(j===undefined||j-i!==h)continue;const V=[];for(let q=Math.max(h,i-1440);q<=i;q+=Math.max(1,h>>2))V.push(Math.abs(M[q].c-M[q-h].c));if(V.length<20)continue;V.sort((a,c)=>a-c);x.o[h]=[+(M[j].c-x.p).toFixed(2),+V[V.length>>1].toFixed(2)];k++}}return k}
 // By definition half of all moments move more than the median, so half is what chance gives.
-export function useful(log,id,h=15){const A=log.filter(x=>x.o?.[h]&&(x.ids||[]).includes(id)),n=A.length,big=A.filter(x=>Math.abs(x.o[h][0])>x.o[h][1]).length;let p=0,c=1;for(let k=0;k<=n;k++){if(k)c=c*(n-k+1)/k;if(k>=big)p+=c}p/=2**n;return{n,big,avg:n?A.reduce((s,x)=>s+Math.abs(x.o[h][0]),0)/n:NaN,usual:n?A.reduce((s,x)=>s+x.o[h][1],0)/n:NaN,p,say:n<20?`${n} finished alert${n===1?'':'s'}. 20 are needed to judge.`:p<.05?'Bigger moves than usual followed. Useful as a wake-up, it does not say which way.':big<n*.35?'Smaller moves than usual followed. This rule mostly interrupts you.':'What followed was ordinary. Consider removing or narrowing it.'}}
+export function useful(log,id,h=15){const A=log.filter(x=>x.o?.[h]&&(x.ids||[]).includes(id)),n=A.length,big=A.filter(x=>Math.abs(x.o[h][0])>x.o[h][1]).length;let p=0,c=1;for(let k=0;k<=n;k++){if(k)c=c*(n-k+1)/k;if(k>=big)p+=c}p/=2**n;return{n,big,avg:n?A.reduce((s,x)=>s+Math.abs(x.o[h][0]),0)/n:NaN,usual:n?A.reduce((s,x)=>s+x.o[h][1],0)/n:NaN,p,say:n<20?`${n} finished alert${n===1?'':'s'}. I need 20 to judge it.`:p<.05?'After it the price moved more than usual. Good to wake you up, but it does not say which way.':big<n*.35?'After it the price moved less than usual. This alert mostly just disturbs you.':'After it nothing special happened. You may want to delete this alert.'}}
 // Runs a rule over trades that are already loaded. Book conditions cannot be tried, because no past order book exists.
 const BOOKY=new Set(['obi','spread','wall','pull','vacuum','ice','struct','regime','brk','econ']);
 export const trialable=a=>a.c.every(q=>!BOOKY.has(q.k));

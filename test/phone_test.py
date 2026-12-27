@@ -48,12 +48,12 @@ async def main():
         await t('live feed joins',a)
         async def a():
             st=[]
-            for n in('Heatmap','Bubbles','Candles','Footprint','Profile'):
+            for n in('Waiting orders','Trades as bubbles','Price bars','Footprint: who traded','Busy prices'):
                 x=g.get_by_role('button',name=n,exact=True).first; k=await g.evaluate('JSON.stringify(ATLAS.ch.S?.L||ATLAS.S.L||{})'); await x.tap(); await g.wait_for_timeout(250); st.append(k!=await g.evaluate('JSON.stringify(ATLAS.ch.S?.L||ATLAS.S.L||{})')); await x.tap(); await g.wait_for_timeout(150)
             print('  layer switches',st); return all(st)
         await t('layer buttons switch layers on and off',a)
         async def ok(): return await g.evaluate("(()=>{const s=document.querySelector('#sheet');return !s.hidden&&s.scrollWidth<=s.clientWidth+1&&s.innerText.length>20})()")
-        for n in('▾','Indicators','Draw','ws','layers','look','det'):
+        for n in('▾','Helper lines','Draw','ws','layers','look','det'):
             async def a(n=n):
                 if n in('ws','layers','look','det'): await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(250); await g.locator(f'[data-m2={n}]').tap()
                 else: await g.locator('.cw').get_by_role('button',name=n,exact=(n!='▾')).first.tap()
@@ -97,7 +97,7 @@ async def main():
         async def a():
             await g.fill('#lq','0.1'); await g.locator('#n3').tap(); await g.wait_for_timeout(300); await g.fill('#ls','3'); await g.fill('#lt','50'); await g.locator('#bb').tap(); await g.wait_for_timeout(700); o=await g.evaluate('JSON.stringify(ATLAS.rp.pos)'); await shot('replay_pos'); 
             if await g.locator('#px2').count(): await g.locator('#px2').tap()
-            await g.wait_for_timeout(400); await g.locator('#mk').tap(); await g.fill('#bn','note'); await g.locator('#bs').tap(); await g.wait_for_timeout(300); await g.locator('#qx').tap(); await g.wait_for_timeout(600); rv=await g.inner_text('#sheet'); await shot('review'); await g.evaluate('ATLAS.close()'); await go(g,'replay'); await g.wait_for_timeout(500); sv=await g.inner_text('#ss'); assert 'Session review' in rv and 'Every trade had a stop' in rv and '1 trades' in sv and 'Continue' in sv, sv[:200]; await go(g,'journal'); await g.wait_for_timeout(500); await shot('journal'); x=await g.inner_text('#jl'); print('  ',(o or '')[:90]); return 'paper' in x
+            await g.wait_for_timeout(400); await g.locator('#mk').tap(); await g.fill('#bn','note'); await g.locator('#bs').tap(); await g.wait_for_timeout(300); await g.locator('#qx').tap(); await g.wait_for_timeout(600); rv=await g.inner_text('#sheet'); await shot('review'); await g.evaluate('ATLAS.close()'); await go(g,'replay'); await g.wait_for_timeout(500); sv=await g.inner_text('#ss'); assert 'How did it go?' in rv and 'Every trade had a stop' in rv and '1 trades' in sv and 'Continue' in sv, sv[:200]; await go(g,'journal'); await g.wait_for_timeout(500); await shot('journal'); x=await g.inner_text('#jl'); print('  ',(o or '')[:90]); return 'practice' in x
         await t('paper trade is written to the journal as paper',a)
         async def a():
             await g.locator('#jt').tap(); await g.fill('#sheet #b','0.1'); await g.fill('#sheet #c','3600'); await g.fill('#sheet #d','3610'); await g.fill('#sheet #f','1'); await g.locator('#sheet #sv').tap(); await g.wait_for_timeout(400); return '+99.00 USD' in await g.inner_text('#jl')
@@ -109,13 +109,13 @@ async def main():
             x=await g.inner_text('#ro'); return '0.02' in x and '75 AED' in x
         await t('risk centre: 10,000 AED, 1%, $10 stop = 0.02 lot, 75 AED',a)
         async def a():
-            await go(g,'lab'); await g.select_option('#ld','7'); await g.locator('#ll').tap(); await g.wait_for_selector('#lt',timeout=60000); await g.locator('#lt').tap(); await g.wait_for_timeout(1500); await shot('lab'); x=await g.inner_text('#lr'); await g.locator('#la').tap(); await g.wait_for_timeout(9000); y=await g.inner_text('#lr'); await shot('lab_all'); return 'Last 40%' in x and y.count('Last 40%')>3
+            await go(g,'lab'); await g.select_option('#ld','7'); await g.locator('#ll').tap(); await g.wait_for_selector('#lt',timeout=60000); await g.locator('#lt').tap(); await g.wait_for_timeout(1500); await shot('lab'); x=await g.inner_text('#lr'); await g.locator('#la').tap(); await g.wait_for_timeout(9000); y=await g.inner_text('#lr'); await shot('lab_all'); return 'Later days' in x and y.count('Later days')>3
         await t('research lab tests one idea and all ideas',a)
         async def a():
-            await go(g,'evlab'); await g.select_option('#el','2'); await g.locator('#eg').tap(); await g.wait_for_selector('#ev1',timeout=110000); await g.wait_for_timeout(400); x=await g.inner_text('#eo'); await g.locator('tr[data-i]').first.tap(); await g.wait_for_timeout(400); y=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); await g.select_option('#ev1','900'); await g.wait_for_timeout(900); z=await g.inner_text('#eo'); await g.locator('[data-x]').first.tap(); await g.wait_for_timeout(500); w=await g.inner_text('#eo'); return 'real trades' in x and 'Last 40%' in y and 'NaN' not in x+y+z and 'No period' in w
+            await go(g,'evlab'); await g.select_option('#el','2'); await g.locator('#eg').tap(); await g.wait_for_selector('#ev1',timeout=110000); await g.wait_for_timeout(400); x=await g.inner_text('#eo'); await g.locator('tr[data-i]').first.tap(); await g.wait_for_timeout(400); y=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); await g.select_option('#ev1','900'); await g.wait_for_timeout(900); z=await g.inner_text('#eo'); await g.locator('[data-x]').first.tap(); await g.wait_for_timeout(500); w=await g.inner_text('#eo'); return 'real trades' in x and 'Later' in y and 'NaN' not in x+y+z and 'Nothing is tested' in w
         await t('event research loads, explains, recalculates and removes',a)
         async def a():
-            await go(g,'dom'); await g.wait_for_timeout(600); await g.locator('#dl [data-px]').nth(5).tap(); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); n=await g.evaluate('ATLAS.rules.length'); await g.locator('#pa').tap(); await g.wait_for_timeout(200); m=await g.evaluate('ATLAS.rules.pop()&&ATLAS.rules.length'); await g.get_by_role('button',name='Show changes').tap(); await g.wait_for_timeout(900); y=await g.inner_text('#dl'); await shot('dom_changes'); await g.get_by_role('button',name='Show traded').tap(); return 'Resting to buy' in x and m==n and 'Change 10s' in y
+            await go(g,'dom'); await g.wait_for_timeout(600); await g.locator('#dl [data-px]').nth(5).tap(); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); n=await g.evaluate('ATLAS.rules.length'); await g.locator('#pa').tap(); await g.wait_for_timeout(200); m=await g.evaluate('ATLAS.rules.pop()&&ATLAS.rules.length'); await g.get_by_role('button',name='Show changes').tap(); await g.wait_for_timeout(900); y=await g.inner_text('#dl'); await shot('dom_changes'); await g.get_by_role('button',name='Show trades').tap(); return 'Waiting to buy' in x and m==n and 'Change, 10 s' in y
         await t('order book: tap a price, set an alert, see changes',a)
         async def a():
             await go(g,'live'); await g.wait_for_timeout(400); await g.evaluate("ATLAS.ch.v.right=ATLAS.ch.add(ATLAS.ch.R,-600000);ATLAS.ch.dirty=true"); await g.wait_for_timeout(400); v=await g.locator('#jump').is_visible(); await g.locator('#jump').tap(); await g.wait_for_timeout(400); return v and not await g.locator('#jump').is_visible() and await g.evaluate('ATLAS.ch.v.right===null')
@@ -128,7 +128,7 @@ async def main():
             b0=await g.inner_text('#br')
             for q in await g.evaluate("[...document.querySelectorAll('[data-q]')].map(x=>x.dataset.q)"):
                 await g.fill('#aq',q) if await g.locator('#aq').count() else None; await g.evaluate("q=>[...document.querySelectorAll('[data-q]')].find(x=>x.dataset.q===q)?.click()",q); await g.wait_for_timeout(350); x=await g.inner_text('#page'); o.append('NaN' not in x and 'undefined' not in x)
-            await shot('ask'); print('  answers',len(o),sum(o)); return len(o)>8 and all(o) and 'What points up' in b0 and 'Conditions for a breakout' in b0
+            await shot('ask'); print('  answers',len(o),sum(o)); return len(o)>8 and all(o) and 'Signs that point up' in b0 and 'Could it break out?' in b0
         await t('every suggested question gets an answer without broken numbers',a)
         async def a():
             await go(g,'settings'); await g.select_option('[data-k="theme"]','light'); await g.wait_for_timeout(300); await shot('settings_light'); await g.select_option('[data-k="cur"]','USD'); await go(g,'risk'); x=await g.inner_text('#ro'); await go(g,'settings'); await g.select_option('[data-k="cur"]','AED'); await go(g,'live'); await g.wait_for_timeout(1200); await shot('live_light'); await go(g,'settings'); await g.select_option('[data-k="theme"]','dark'); return 'USD' in x
@@ -150,7 +150,7 @@ async def main():
         print('  page errors',g.er); R.append(('no page errors in the main run',not g.er,str(g.er)[:200]))
         q=await ctx()
         async def a():
-            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};ATLAS.connect('hyper')})()"); await q.wait_for_timeout(600); x=await q.inner_text('#last'); y=await q.inner_text('#page'); await q.wait_for_timeout(2500); z=await q.inner_text('#last'); return x=='–' and z=='–' and '% buyers' not in y
+            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};ATLAS.connect('hyper')})()"); await q.wait_for_timeout(600); x=await q.inner_text('#last'); y=await q.inner_text('#page'); await q.wait_for_timeout(2500); z=await q.inner_text('#last'); return x=='–' and z=='–' and 'were bought and' not in y
         await t('changing market never leaves the old market\'s numbers on screen',a); await q.context.close()
         q=await ctx(extra=';')
         async def a():
@@ -166,7 +166,7 @@ async def main():
         await t('gold closed: price frozen at the close, no weekend data anywhere, one tap shows it',a); await q.context.close()
         q=await ctx()
         async def a():
-            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};const e=ATLAS.e;ATLAS.feed.close();e.book.ready=false;e.last={...e.last,t:e.now-36e5}})()"); await go(q,'ask'); x=await q.inner_text('#page'); await go(q,'live'); y=await q.inner_text('#page'); return 'No fresh data' in x and 'No fresh data' in y and 'evidence' not in y
+            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};const e=ATLAS.e;ATLAS.feed.close();e.book.ready=false;e.last={...e.last,t:e.now-36e5}})()"); await go(q,'ask'); x=await q.inner_text('#page'); await go(q,'live'); y=await q.inner_text('#page'); return 'Nothing new is coming in' in x and 'Nothing new is coming in' in y and 'signs' not in y
         await t('old data is never judged as if it were now',a); await q.context.close()
         for v in('binance','bybit','hyper'):
             q=await ctx(venue=v)
@@ -187,7 +187,7 @@ async def main():
                     if x in('live','risk'): await q.screenshot(path=f'/tmp/e2e/w{w}_{x}.png')
                 if w>h:
                     await go(q,'live')
-                    for n in('Brief','Book','Trades','Events','Panels'): await q.locator('.tabs').get_by_text(n,exact=True).tap(); await q.wait_for_timeout(300); await q.screenshot(path=f'/tmp/e2e/land_{n}.png')
+                    for n in('Story','Orders','Trades','Signals','Mine'): await q.locator('.tabs').get_by_text(n,exact=True).tap(); await q.wait_for_timeout(300); await q.screenshot(path=f'/tmp/e2e/land_{n}.png')
                     z=await q.evaluate("(()=>{const c=document.querySelector('.cw canvas').getBoundingClientRect();return c.bottom<=innerHeight+1&&c.width>300})()")
                     if not z: bad.append('chart does not fit')
                 print('  ',bad); return not bad and not q.er

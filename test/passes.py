@@ -51,7 +51,7 @@ async def main():
                 if len(k['mins'])>=1: break
                 await g.wait_for_timeout(10000)
             t=k['mins'][0]; await g.evaluate("t=>Promise.all(['heat','trades','mins'].map(s=>ATLAS.DB.del(s,['okx',t]).catch(()=>{})))",t); await go(g,'recorder'); await g.locator('#rf').tap(); await g.wait_for_timeout(5000); x=await g.inner_text('#rs'); z=await g.evaluate("async t=>{const m=await ATLAS.DB.get('mins',['okx',t]),h=await ATLAS.DB.get('heat',['okx',t]),d=await ATLAS.DB.get('trades',['okx',t]);return[m&&m.v,h&&h.t.length,d&&d.t.length,d&&Array.from(d.q).reduce((a,b)=>a+Math.abs(b),0)]}",t); j=await(await truth(g)).json(); print('   ',x,z); rep('Data engineer','a minute recorded while the phone was away arrives complete',bool(z[0]) and z[1]>=57 and z[2]>0 and abs(z[0]-z[3])<.01,z)
-            await g.evaluate("ATLAS.rules.push({name:'x',on:true,cool:5,c:[{k:'priceUp',v:99999}]})"); await go(g,'recorder'); await g.locator('#rr').tap(); await g.wait_for_timeout(700); x=await g.inner_text('#rs'); rep('Data engineer','alert rules reach the recorder','1 alert rules' in x,x)
+            await g.evaluate("ATLAS.rules.push({name:'x',on:true,cool:5,c:[{k:'priceUp',v:99999}]})"); await go(g,'recorder'); await g.locator('#rr').tap(); await g.wait_for_timeout(700); x=await g.inner_text('#rs'); rep('Data engineer','alert rules reach the recorder','knows 1 of your alerts' in x,x)
             z=await g.evaluate("(()=>{const M=ATLAS.e.minutes();let bad=0;for(let i=1;i<M.length;i++)if(M[i].t<=M[i-1].t||M[i].t%60000)bad++;return[M.length,bad,Math.abs(ATLAS.e.last.t-Date.now())]})()"); rep('Data engineer','minutes are in order, on the minute, and the clock is right',z[1]==0 and z[2]<5000,z); rep('Data engineer','no errors',not g.er,g.er[:1]); await g.context.close()
         if '7' in want:
             g=await ctx(); X='<img src=x onerror="window.__x=1">'
@@ -79,12 +79,12 @@ async def main():
             for bal,pct,stop,lev,spr,com,tgt in((10000,1,10,500,.15,7,20),(2500,2,4.5,500,.2,7,9),(50000,.5,25,100,.15,0,50),(900,1,15,500,.15,7,30)):
                 for k,v in dict(bal=bal,pct=pct,stop=stop,lev=lev,spr=spr,com=com,tgt=tgt,swap=0,days=0).items(): await g.fill(f'[data-k="{k}"]',str(v))
                 per=100*(stop+spr)+com; lots=math.floor(bal/3.6725*pct/100/per*100+1e-9)/100; x=await g.inner_text('#ro'); loss=f'{lots*per*3.6725:,.0f} AED'
-                if f'{lots:.2f}' not in x or loss not in x or (lots<.01)!=('No trade fits' in x) or 'NaN' in x: bad.append((bal,lots,loss))
+                if f'{lots:.2f}' not in x or loss not in x or (lots<.01)!=('no trade is small enough' in x) or 'NaN' in x: bad.append((bal,lots,loss))
                 if lots>=.01:
                     w=f'{lots*(100*(tgt-spr)-com)*3.6725:,.0f} AED'
                     if w not in x: bad.append(('target',w))
             rep('Risk specialist','size, loss and target equal an independent calculation in 4 cases',not bad,bad)
-            x=await g.inner_text('#page'); rep('Risk specialist','says that a stop does not guarantee its price and leverage does not lower the risk','does not guarantee' in x and 'not the risk' in x)
+            x=await g.inner_text('#page'); rep('Risk specialist','says that a stop does not guarantee its price and leverage does not lower the risk','does not guarantee' in x and 'does not make the trade safer' in x)
             allt=''
             for h in('live','ask','radar','lab','evlab','scores','replay','alerts','risk','settings'): await go(g,h); allt+=await g.inner_text('#page')
             w=re.findall(r'(?i)\b(buy now|sell now|strong buy|strong sell|guaranteed profit|sure profit|\d+% chance of (?:profit|winning))',allt); rep('Risk specialist','no buy or sell advice and no promise anywhere',not w,w[:3]); await g.context.close()

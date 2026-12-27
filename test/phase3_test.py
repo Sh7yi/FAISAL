@@ -20,21 +20,21 @@ async def main():
             print('PASS' if R[-1][1] else 'FAIL',n,flush=True)
         g=await ctx()
         async def a():
-            await tab(g,'now'); q=await g.locator('.qw').count(); x=await g.inner_text('#page'); await g.locator('[data-q=aggr]').tap(); await g.wait_for_timeout(500); y=await g.inner_text('#page'); print('  ',q,'questions'); return q==8 and 'Who is more aggressive?' in x and 'was bought at the ask' in y and not any(z in y for z in('NaN','undefined','Infinity'))
+            await tab(g,'now'); q=await g.locator('.qw').count(); x=await g.inner_text('#page'); await g.locator('[data-q=aggr]').tap(); await g.wait_for_timeout(500); y=await g.inner_text('#page'); print('  ',q,'questions'); return q==8 and 'Who is stronger, buyers or sellers?' in x and 'were bought in a hurry' in y and not any(z in y for z in('NaN','undefined','Infinity'))
         await t('command centre answers nine questions and opens the evidence',a)
         async def a():
             await tab(g,'scen'); x=[(await e.inner_text()).split('\n')[0] for e in await g.locator('.sn').all()]; o=[]
             for i in range(3):
                 e=g.locator('.sn').nth(i)
                 if 'op' not in (await e.get_attribute('class')).split(): await e.locator('button').tap(); await g.wait_for_timeout(400)
-                y=await g.locator('.sn').nth(i).inner_text(); o.append(all(k in y for k in('Supports it','Speaks against it','Prices','Would strengthen it','Would cancel it')))
-            z=await g.inner_text('#page'); return x==['Bullish','Neutral','Bearish'] and all(o) and 'NaN' not in z and 'probab' not in z.lower()
+                y=await g.locator('.sn').nth(i).inner_text(); o.append(all(k in y for k in('What speaks for it','What speaks against it','Prices to watch','It gets more likely if','The idea is wrong if')))
+            z=await g.inner_text('#page'); return x==['The price goes up','The price stays where it is','The price goes down'] and all(o) and 'NaN' not in z and 'probab' not in z.lower()
         await t('three scenarios show support, contradiction, prices and conditions',a)
         async def a():
-            await g.locator('#sl').tap(); await g.wait_for_function("document.querySelector('#sh table')||/history|gaps|level/.test(document.querySelector('#sh').innerText)",timeout=60000); x=await g.inner_text('#sh'); print('  ',x[:110].replace('\n',' | ')); k=await g.evaluate("ATLAS.DB.get('kv','month:okx').then(x=>x&&x.t.length)"); return k>5000 and ('came first' in x or 'gaps' in x)
+            await g.locator('#sl').tap(); await g.wait_for_function("document.querySelector('#sh table')||/past prices|missing|important/.test(document.querySelector('#sh').innerText)",timeout=60000); x=await g.inner_text('#sh'); print('  ',x[:110].replace('\n',' | ')); k=await g.evaluate("ATLAS.DB.get('kv','month:okx').then(x=>x&&x.t.length)"); return k>5000 and ('Neither' in x or 'missing' in x)
         await t('past comparable moments are counted and the candles stay on the phone',a)
         async def a():
-            await tab(g,'line'); n=await g.locator('.tl').count(); i=await g.evaluate("[...document.querySelectorAll('.tl')].findIndex(x=>/candidate|imbalance|trade/i.test(x.innerText))"); T=await g.evaluate("i=>ATLAS.pages.ask&&document.querySelectorAll('.tl')[i].querySelector('time').textContent",i); await g.locator('.tl').nth(i).tap(); await g.wait_for_timeout(1500); o=[]
+            await tab(g,'line'); n=await g.locator('.tl').count(); i=await g.evaluate("[...document.querySelectorAll('.tl')].findIndex(x=>/stronger here|speeds up|Very big|Big buying|Big selling/i.test(x.innerText))"); T=await g.evaluate("i=>ATLAS.pages.ask&&document.querySelectorAll('.tl')[i].querySelector('time').textContent",i); await g.locator('.tl').nth(i).tap(); await g.wait_for_timeout(1500); o=[]
             for v in('heat','foot','vol'):
                 await g.locator(f'#foc [data-f={v}]').tap(); await g.wait_for_timeout(900); r=await g.evaluate("(()=>{const c=ATLAS.ch,m=c.mark;return[c.X(m.t)/c.pw,c.Y(m.p)/c.ph,ATLAS.tm(m.t,1),c.panes.map(p=>p.id).join()]})()"); o.append(r); 
             print('  ',n,T,o); return n>5 and all(.3<r[0]<.75 and 0<r[1]<1 and r[2]==T and 'cvd' in r[3] and 'vol' in r[3] for r in o)
@@ -43,10 +43,10 @@ async def main():
             m0=await g.evaluate('ATLAS.ch.mark.t'); await g.locator('#foc [data-f=next]').tap(); await g.wait_for_timeout(700); m1=await g.evaluate('ATLAS.ch.mark.t'); L=await g.evaluate('JSON.stringify(ATLAS.S.L)'); await g.locator('#foc [data-f=x]').tap(); await g.wait_for_timeout(600); return m1<=m0 and await g.evaluate("!ATLAS.foc&&!ATLAS.ch.mark&&document.querySelector('#foc').hidden&&ATLAS.mode==='live'")
         await t('stepping to the earlier event and closing returns to the live chart',a)
         async def a():
-            await go(g,'heat'); await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); q=await g.evaluate("(()=>{const c=ATLAS.ch,b=c.cv.getBoundingClientRect(),z=c.lqp.filter(v=>v.y>20&&v.y<c.ph-20&&Math.min(v.x1,c.pw)-Math.max(v.x0,0)>50);for(const v of z){const x=(Math.max(v.x0,0)+Math.min(v.x1,c.pw))/2;if([...c.evp,...c.bub].every(e=>Math.hypot(e.x-x,e.y-v.y)>30))return[b.left+x,b.top+v.y,v.s.p,c.lqp.length]}return null})()"); print('  ',q); await g.touchscreen.tap(q[0],q[1]); await g.wait_for_timeout(700); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'order level at' in x and 'Shown for' in x and 'NaN' not in x and 'undefined' not in x
+            await go(g,'heat'); await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); q=await g.evaluate("(()=>{const c=ATLAS.ch,b=c.cv.getBoundingClientRect(),z=c.lqp.filter(v=>v.y>20&&v.y<c.ph-20&&Math.min(v.x1,c.pw)-Math.max(v.x0,0)>50);for(const v of z){const x=(Math.max(v.x0,0)+Math.min(v.x1,c.pw))/2;if([...c.evp,...c.bub].every(e=>Math.hypot(e.x-x,e.y-v.y)>30))return[b.left+x,b.top+v.y,v.s.p,c.lqp.length]}return null})()"); print('  ',q); await g.touchscreen.tap(q[0],q[1]); await g.wait_for_timeout(700); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'order at' in x and 'Was waiting for' in x and 'NaN' not in x and 'undefined' not in x
         await t('a large order on the heatmap opens its life story',a)
         async def a():
-            await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Where the most size rested' in x and ('Withdrawn' in x or 'New in' in x)
+            await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Prices where most orders waited' in x and ('Taken away' in x or 'New in' in x)
         await t('changes view and the list of large orders work',a)
         async def a():
             r=await g.evaluate("""(async()=>{const c=ATLAS.ch,e=ATLAS.e,H=e.heat.a,o=[];const go=()=>{const a=performance.now();c.hc=null;c.draw();o.push(Math.round(performance.now()-a))};c.v.right=null;go();const K=e.heat.a;e.heat.a=K.map(x=>({...x,t:x.t-72e5}));go();c.v.right=K[0].t-9e6;go();c.v.right=K[0].t-864e5;go();e.heat.a=[...K.slice(0,300).map(x=>({...x,t:x.t-72e5})),...K];c.v.right=null;c.v.mpp=30000;go();e.heat.a=K;c.reset();c.v.mpp=2000;go();return o})()"""); print('   ms',r); return max(r)<400
@@ -75,16 +75,42 @@ async def main():
             i=await g.evaluate("(()=>{const x=ATLAS.e.det.ev.find(x=>x.type==='large'||x.type==='cluster');ATLAS.evSheet(x);return x.type})()"); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'hours of real past trades' in x and '30 min' in x and '1 hour' in x
         await t('an event shows its measured record and five outcomes',a)
         async def a():
-            await g.evaluate("window.__end=Date.UTC(2026,11,16,15,0)"); await g.evaluate(SIM); await tab(g,'now'); await g.wait_for_timeout(600); x=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_now.png',full_page=False); await g.evaluate("document.querySelector('#page').scrollTop=1e4"); await g.wait_for_timeout(300); await g.screenshot(path='/tmp/e2e/p3_open_now2.png'); await go(g,'radar'); await g.wait_for_timeout(500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_radar.png'); return 'How far it usually moves next' in x and 'ended inside' in x and not any(z in x+y for z in('NaN','undefined','Infinity'))
+            await g.evaluate("window.__end=Date.UTC(2026,11,16,15,0)"); await g.evaluate(SIM); await tab(g,'now'); await g.wait_for_timeout(600); x=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_now.png',full_page=False); await g.evaluate("document.querySelector('#page').scrollTop=1e4"); await g.wait_for_timeout(300); await g.screenshot(path='/tmp/e2e/p3_open_now2.png'); await go(g,'radar'); await g.wait_for_timeout(500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_radar.png'); return 'How far does it usually move next?' in x and 'it was right in' in x and not any(z in x+y for z in('NaN','undefined','Infinity'))
         await t('in an open market the expected range appears',a)
         async def lv():
             await go(g,'lab'); await g.evaluate("document.querySelector('#ll').click();setTimeout(()=>location.hash='more',5)"); await g.wait_for_timeout(9000)
             await go(g,'journal'); await go(g,'more'); await go(g,'lab'); await g.wait_for_timeout(600); return not g.er and 'Test an idea' in await g.inner_text('#page')
         await t('leaving the candle study while it loads does not fail, and the result is there on return',lv)
+        JARGON=r"(?i)\b(delta|cvd|liquidity|absorption|absorb\w*|aggress\w*|bids?|asks|spread|volatility|volatile|imbalance|inferred|withdrawn|divergence|exhaustion|sweep|vacuum|iceberg|value area|point of control|poc|vah|microprice|median|drawdown|resting|regime|detector|bullish|bearish|order book|quotes?|entry|percentile)\b"
+        async def pl():
+            import re as r_; bad=[]; no=[]
+            for h in('live','heat','foot','dom','ask:now','ask:scen','ask:line','ask:det','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings','more'):
+                k,_,q=h.partition(':')
+                if q: await tab(g,q)
+                else: await go(g,k)
+                x=await g.inner_text('#page'); w=set(m.group(0).lower() for m in r_.finditer(JARGON,x))
+                if w: bad.append((h,sorted(w)))
+                if h not in('settings','more'):
+                    if await g.locator('.hp').count()!=1: no.append(h); continue
+                    await g.locator('.hp').tap(); await g.wait_for_timeout(150); y=await g.inner_text('#sheet'); w=set(m.group(0).lower() for m in r_.finditer(JARGON,y))
+                    if w or len(y)<80: bad.append((h+' sheet',sorted(w)))
+                    await g.evaluate('ATLAS.close()')
+            await go(g,'live')
+            for m in('layers','look','det','ws'):
+                await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(120); await g.locator(f'[data-m2={m}]').tap(); await g.wait_for_timeout(150); y=await g.inner_text('#sheet'); w=set(z.group(0).lower() for z in r_.finditer(JARGON,y)); await g.evaluate('ATLAS.close()')
+                if w: bad.append(('menu '+m,sorted(w)))
+            for t_ in await g.evaluate("Object.keys(ATLAS.TYPES)"):
+                w=r_.findall(JARGON,await g.evaluate("t=>ATLAS.TYPES[t].join(' ')",t_))
+                if w: bad.append((t_,w))
+            print('   jargon',bad,'no explanation',no); return not bad and not no
+        await t('every page explains itself, and no trader words are left',pl)
+        async def st():
+            await go(g,'live'); await g.wait_for_timeout(600); x=await g.inner_text('[data-mod=brief]'); await go(g,'words'); n=await g.locator('#wl div').count(); await g.fill('#wq','cvd'); m=await g.inner_text('#wl'); return 'One ounce of gold cost' in x and 'Last hour' in x and n>25 and 'Running score' in m
+        await t('the live page tells the story in sentences; the word list finds trader words',st)
         print('   errors',g.er[:2]); R.append(('no software errors',not g.er)); print('PASS' if not g.er else 'FAIL','no software errors'); await g.context.close()
         c=await b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1,has_touch=True,is_mobile=True,bypass_csp=True,service_workers='block'); await c.add_init_script(MAP); bad=[]
         for x in('https://www.okx.com/**','https://api.bybit.com/**','https://api.gold-api.com/**'): await c.route(x,rest)
-        for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings'):
+        for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings','words'):
             g=await c.new_page(); e=[]; g.on('pageerror',lambda x:e.append(str(x)[:160])); g.on('console',lambda m:e.append(m.text[:160]) if m.type=='error' and '404' not in m.text else None); await g.goto('http://localhost:8123/#'+h); await g.wait_for_timeout(2600); r=await g.evaluate("[ATLAS.fs,ATLAS.page,ATLAS.err||0,document.querySelector('#page').innerText.length]")
             if r[0]!='live' or r[1]!=h or r[2] or e or 'could not' in await g.inner_text('#toast') or h=='scores' and await g.locator('#sc1 [data-i]').count()<20: bad.append((h,r,e[:1]))
             await g.close()

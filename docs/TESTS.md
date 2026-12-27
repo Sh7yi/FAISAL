@@ -1,4 +1,6 @@
-# Tests of version 3
+# Tests of version 3.1
+
+Version 3.1 changes the words of the whole app and adds the story, page explanations and the word list. All tests below were run again on it, except `quant_pass.mjs` and the checks with real data, which are from 3.0.
 
 Run on 27 December 2026 on the published code. Only tests that were executed are listed. Prices in these tests come from a test exchange (`test/mock.mjs`, `test/simulated_market.js`) that is not part of the app. Results on real trades are in `RESEARCH.md`.
 
@@ -10,10 +12,11 @@ Run on 27 December 2026 on the published code. Only tests that were executed are
 | `liq.test.mjs` | life of large orders, fate, book pressure, holes in the recording | 7 of 7 |
 | `phase3.test.mjs` | the nine answers, scenarios, timeline, expected range, alert filters and merging | 14 of 14 |
 | `recorder.test.mjs` | recording equals the exchange, key and origin checks, alerts, restart, damaged file, low disk space | 7 of 7 |
-| All `*.test.mjs` together | | 94 of 94 |
-| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 19 pages, three screen sizes, both themes | 22 of 22 |
+| `story.test.mjs` | the story on the Live page and the names of the signals | 5 of 5 |
+| All `*.test.mjs` together | | 99 of 99 |
+| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 19 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere | 24 of 24 |
 | `phone_test.py` | every page at iPhone size, workspaces, alerts, replay, paper trades, closed market, lost connection | 42 of 42 |
-| `passes.py` | passes as scalper, order-flow trader, mobile, design, data, security, speed, risk and quality tester; 1,272 random taps | 49 of 49 |
+| `passes.py` | passes as scalper, order-flow trader, mobile, design, data, security, speed, risk and quality tester; about 1,250 random taps | 49 of 49 |
 | `quant_pass.mjs` | event research on random prices: 680 events, 18 tests | no false claim |
 
 The random taps found a fault in this version: leaving the candle study while it was loading raised an error. It was fixed in three places, and a test was added that fails on the old code.
