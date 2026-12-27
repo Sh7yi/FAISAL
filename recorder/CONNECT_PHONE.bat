@@ -15,9 +15,9 @@ if errorlevel 1 (
 )
 echo Step 2: open the recorder for your own devices only. It is not put on the internet.
 echo If Tailscale shows a link here, open it once and allow HTTPS.
-"%TS%" serve --bg 8787
+"%TS%" serve --bg --https=8444 8790
 echo.
-echo Your address is the https line below. Put it and the key from the recorder window
+echo Your address is the https line that ends in :8444. Put it and the key from the recorder window
 echo into ATLAS on the phone: More, Recorder.
 echo.
 "%TS%" serve status
