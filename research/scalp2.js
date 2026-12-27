@@ -1,0 +1,11 @@
+import {stretches} from './score.js';import {get} from './bench.js';import {features,seconds,lean,LIM} from '../js/core/scalp.js';
+// The frozen rule exactly as the live page uses it, only on the later days. Entry one second late.
+const HZ=[5,10,20,30,60,120],f=(x,d=3)=>Number.isFinite(x)?+x.toFixed(d):null;
+export async function run(out,say){const S=await stretches(),D=[...new Set(S.map(s=>Math.floor(s[0]/864e5)))].sort((a,b)=>a-b),cut=D[Math.floor(.6*D.length)],R=[];
+  for(const base of[1800,300])for(let i=0;i<S.length;i++){const d=Math.floor(S[i][0]/864e5);const T=[];for(const k of S[i])for(const y of await get(k))T.push(y);T.sort((a,b)=>a.t-b.t);const n=S[i].length*3600,Q=seconds(T,S[i][0],n);let last=-99,ls=0;for(let k=1800;k<n-125;k++){const F=features(Q,k,base);const v=lean(F.x),g=Math.abs(v)>=LIM[1]?2:Math.abs(v)>=LIM[0]?1:0,s=Math.sign(v);const fresh=g&&(s!==ls||k-last>10);if(g){last=k;ls=s}if(!fresh)continue;const e=Q.m[k+1];R.push({base,d,later:d>=cut,g,sd:F.sd,h:new Date(S[i][0]+k*1000).getUTCHours(),y:HZ.map(h=>s*(Q.m[k+1+h]-e)),up:s})}say(`${base} ${i+1} of ${S.length}, ${R.length}`);await new Promise(r=>setTimeout(r))}
+  const A=R.filter(x=>x.base===1800&&!x.later),B=R.filter(x=>x.base===1800&&x.later),sds=A.map(x=>x.sd).sort((a,b)=>a-b),q=[.5,.8,.95].map(p=>sds[Math.floor(p*sds.length)]),L=[`calls first ${A.length} later ${B.length}, limits of speed ${q.map(x=>f(x,3))}`];
+  const row=(n,Z)=>{L.push(n+' n'+Z.length+' | '+HZ.map((h,i)=>{let a=0,b=0,s=0;const M=new Map;for(const r of Z){const y=r.y[i];s+=y;y>.001?a++:y<-.001?b++:0;const e=M.get(r.d)||[0,0];e[0]+=y;e[1]++;M.set(r.d,e)}return`${h}s ${f(100*a/(a+b),0)}% ${f(s/Z.length)} d${[...M.values()].filter(e=>e[0]>0).length}/${M.size}`}).join(' | '))};
+  row('LATER all',B);row('LATER weak',B.filter(x=>x.g===1));row('LATER strong',B.filter(x=>x.g===2));row('LATER up',B.filter(x=>x.up>0));row('LATER down',B.filter(x=>x.up<0));
+  for(const[n,Z]of[['first',A],['LATER',B]]){row(n+' speed low',Z.filter(x=>x.sd<q[0]));row(n+' speed mid',Z.filter(x=>x.sd>=q[0]&&x.sd<q[1]));row(n+' speed high',Z.filter(x=>x.sd>=q[1]));row(n+' speed top',Z.filter(x=>x.sd>=q[2]));row(n+' strong+high',Z.filter(x=>x.g===2&&x.sd>=q[1]))}
+  const C=R.filter(x=>x.base===300&&x.later);row('LATER 5-minute memory',C);
+  out.textContent=L.join('\n');out.hidden=false;say('done')}
