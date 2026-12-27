@@ -15,7 +15,7 @@ $('go').onclick=collect;$('go2').onclick=()=>collect(0,older);$('stop').onclick=
 $('s2').onclick=async()=>(await import('./scalp2.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('s3').onclick=async()=>(await import('./scalp3.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('s4').onclick=async()=>(await import('./scalp4.js')).run($('o'),say).catch(e=>say('error '+e.message));
-$('ln').onclick=async()=>(await import('./learn.js')).run($('o'),say).catch(e=>say('error '+e.message));
+const go=(id,f)=>{$(id).onclick=async()=>{say('starting');try{await f(await import('./learn.js'))}catch(e){say('error '+e.message)}}};go('ln',m=>m.run($('o'),say));
 $('ed').onclick=async()=>(await import('./edge.js')).search($('o'),say).catch(e=>say('error '+e.message));
 for(const p of['check','last'])$(p).onclick=async()=>(await import('./edge.js')).check($('o'),say,$('ids').value.split(/\s+/).filter(Boolean),p).catch(e=>say('error '+e.message));
 $('sc').onclick=async()=>(await import('./scalp.js')).run($('o'),say).catch(e=>say('error '+e.message));
