@@ -1,4 +1,5 @@
 import {stretches} from './score.js';import {get} from './bench.js';import {features,seconds,lean,Scalp,LIM,CALM,WILD,THIN} from '../js/core/scalp.js';
+// The REAL COST rows are NOT valid: the next trade is not a price that was on offer. Trades happen when an old quote is still there, so those prices are too good. Kept as a warning.
 // What the live page shows, on real past trades. A: middle price one second after the call. B: really buying at the next buy price and selling at the next sell price.
 const HZ=[5,10,20,30,60,120],f=(x,d=3)=>Number.isFinite(x)?+x.toFixed(d):null;
 export async function run(out,say){const S=await stretches(),D=[...new Set(S.map(s=>Math.floor(s[0]/864e5)))].sort((a,b)=>a-b),cut=D[Math.floor(.6*D.length)],R=[];let wild=0,thin=0,all=0,on=0;
