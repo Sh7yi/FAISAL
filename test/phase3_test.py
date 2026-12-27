@@ -74,6 +74,9 @@ async def main():
         async def a():
             i=await g.evaluate("(()=>{const x=ATLAS.e.det.ev.find(x=>x.type==='large'||x.type==='cluster');ATLAS.evSheet(x);return x.type})()"); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'hours of real past trades' in x and '30 min' in x and '1 hour' in x
         await t('an event shows its measured record and five outcomes',a)
+        async def a():
+            await g.evaluate("window.__end=Date.UTC(2026,11,16,15,0)"); await g.evaluate(SIM); await tab(g,'now'); await g.wait_for_timeout(600); x=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_now.png',full_page=False); await g.evaluate("document.querySelector('#page').scrollTop=1e4"); await g.wait_for_timeout(300); await g.screenshot(path='/tmp/e2e/p3_open_now2.png'); await go(g,'radar'); await g.wait_for_timeout(500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/p3_open_radar.png'); return 'How far it usually moves next' in x and 'ended inside' in x and not any(z in x+y for z in('NaN','undefined','Infinity'))
+        await t('in an open market the expected range appears',a)
         print('   errors',g.er[:2]); R.append(('no software errors',not g.er)); print('PASS' if not g.er else 'FAIL','no software errors'); await g.context.close()
         c=await b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1,has_touch=True,is_mobile=True,bypass_csp=True,service_workers='block'); await c.add_init_script(MAP); bad=[]
         for x in('https://www.okx.com/**','https://api.bybit.com/**','https://api.gold-api.com/**'): await c.route(x,rest)

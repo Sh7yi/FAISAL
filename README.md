@@ -22,8 +22,10 @@ These are gold perpetual futures. They follow gold, but they are **not** COMEX f
 
 ## Structure
 - `app/` everything that is published. No build step.
-- `app/js/core/` feeds, order book, bars, indicators, structure, gold calendar (`market.js`), event detection (`detect.js`), market reading (`brain.js`), alerts (`alerts.js`), event research (`events.js`), candle research (`lab.js`), practice review (`practice.js`), recording format (`pack.js`).
-- `app/js/ui/` chart, pages, brief, replay, research, recorder.
+- `app/js/core/` feeds, order book, bars, indicators, structure, gold calendar (`market.js`), event detection (`detect.js`), market reading (`brain.js`), alerts (`alerts.js`), command centre answers (`command.js`), scenarios (`scenario.js`), timeline (`timeline.js`), life of large orders (`liq.js`), expected range (`expect.js`, `model.js`), microstructure features (`micro.js`), detector scorecard (`score.js`), event research (`events.js`), candle research (`lab.js`), practice review (`practice.js`), recording format (`pack.js`).
+- `app/js/ui/` chart, chart tools, command centre (`now.js`), pages, details, replay, research, scorecard, recorder.
+- `app/data/scores.json` the measured record of every detector and feature (see `docs/RESEARCH.md`). Made by `tools/pack_scores.py`.
+- `app/research/` development bench that loads real past trades and measures detectors. Not linked from the app.
 - `recorder/` the optional program for the laptop.
 - `netlify/` optional relay (Binance history, economic calendar, US yields). Not running: GitHub Pages cannot run code.
 - `test/` tests. See `docs/TESTS.md`.
@@ -32,4 +34,4 @@ These are gold perpetual futures. They follow gold, but they are **not** COMEX f
 COMEX and spot gold trade from Sunday 18:00 to Friday 17:00 New York time with an hour's break each day. Outside those hours ATLAS stops at the last price before the close and shows nothing new, unless weekend trading is asked for. Charts leave the closed time out.
 
 ## Documents
-`docs/DATA_AND_COSTS.md`, `docs/LIMITS.md`, `docs/TESTS.md`, `docs/MAINTENANCE.md`
+`docs/DATA_AND_COSTS.md`, `docs/LIMITS.md`, `docs/RESEARCH.md`, `docs/TESTS.md`, `docs/MAINTENANCE.md`

@@ -15,7 +15,9 @@
 
 **Phase 2 parts that are only interpretation**
 - Absorption, exhaustion, iceberg, trapped traders, stop runs, climax and moved orders are marked "inferred". They describe a pattern; nobody can see who traded or why.
-- The brief counts evidence. The counts are not probabilities, and no accuracy is claimed.
+- The command centre and the scenarios count evidence. The counts are not probabilities, and no accuracy is claimed. On 18 days of real past trades no detector and no feature told the direction (`docs/RESEARCH.md`).
+- "Moved" orders and "withdrawn without trading" are worked out from the size at a price and the trades there. Orders carry no names. One price level can hold many traders.
+- The expected range says how far, never which way. It was fitted on OKX candles and is shown only for the hours when real gold is open.
 - Similar past moments and event research compare with random moments. On random test data they found nothing, as they should.
 - Event research on past trades has no order book, so book events (walls, withdrawals, vacuum, refills) can only be studied from your own recordings as they happen live.
 - US holidays other than Christmas, New Year and Good Friday can end early; ATLAS shows a note but keeps the normal closing time.
@@ -23,6 +25,8 @@
 **Other**
 - iPhone Safari may delete recordings of a page that is not on the Home Screen after about a week without use.
 - Weekends are thin: gold's main markets are closed and few ounces trade.
-- Events have no proven predictive value. Use the research lab, and treat one good result as chance until it repeats.
+- Events have no proven value for the direction. Some come before bigger moves. See the scorecard in the Research lab.
+- Alert rules can be tried on past trades only when they do not need the order book.
+- A recording made while ATLAS was closed does not exist. Jumping to such a moment shows trades and candles, not the order book.
 - Not yet tested on a physical iPhone; tested in Chromium at iPhone sizes.
-- Live check of the published page on 27 December 2026 (a quiet Sunday): Hyperliquid ran with real data. OKX and Binance refused the test browser's network, so the finished page has not yet been seen live on them, nor on Bybit. Their raw feeds did answer from the owner's own connection in the UAE the same night.
+- Live check of the published page on 27 December 2026 (a quiet Sunday): OKX and Hyperliquid ran with real data in a Chromium browser. Binance refused that browser's network and Bybit was not opened there. Both raw feeds did answer from the owner's own connection in the UAE the same night.

@@ -166,7 +166,7 @@ async def main():
         await t('gold closed: price frozen at the close, no weekend data anywhere, one tap shows it',a); await q.context.close()
         q=await ctx()
         async def a():
-            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};const e=ATLAS.e;ATLAS.feed.close();e.book.ready=false;e.last={...e.last,t:e.now-36e5}})()"); await go(q,'ask'); x=await q.inner_text('#br'); await go(q,'live'); y=await q.inner_text('#page'); return 'No fresh data' in x and 'No fresh data' in y and 'evidence' not in y
+            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};const e=ATLAS.e;ATLAS.feed.close();e.book.ready=false;e.last={...e.last,t:e.now-36e5}})()"); await go(q,'ask'); x=await q.inner_text('#page'); await go(q,'live'); y=await q.inner_text('#page'); return 'No fresh data' in x and 'No fresh data' in y and 'evidence' not in y
         await t('old data is never judged as if it were now',a); await q.context.close()
         for v in('binance','bybit','hyper'):
             q=await ctx(venue=v)

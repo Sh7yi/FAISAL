@@ -1,0 +1,119 @@
+# What the detectors are worth
+
+Measured on 27 December 2026 with the development bench in `app/research`. Everything here comes from real past trades of OKX XAU-USDT-SWAP, loaded trade by trade. Nothing after 18 December 2026 was used; those days stay untouched for a later check.
+
+**Data: 3,242,044 trades, 180 hours on 18 weekdays from 23 November to 18 December 2026** (without the two Thanksgiving days): 01:00 to 04:00, 07:00 to 10:00 and 13:00 to 17:00 UTC, so parts of the Asian, London and New York hours.
+
+## How it was measured
+- The detector that runs on the phone was fed with the trades in order, one second at a time. It cannot see anything later than its own second.
+- Every event was followed for 1, 5, 15, 30 and 60 minutes.
+- **Direction:** did the price go the way the event points? Compared with flipping the direction at random in blocks of one or two hours, so that clustered events do not count as independent.
+- **Size:** was the move bigger than usual, whatever the way? Compared with ordinary minutes of the same half hour of the day and the same recent volatility.
+- **Many tests at once:** a result counts only when it passes a limit for all tests together (Benjamini and Hochberg, 10%), and when it has the same sign in the first 60% and the last 40% of the time.
+- **Comparisons:** random moments with random sides, following or opposing the last minute, following the last 15 minutes.
+- Before costs. A round trip costs about 0.30 dollars an ounce.
+- On simulated prices without any effect, the same scorecard gave 1 false finding among 36 detector results; planted effects were found (`test/score.test.mjs`).
+
+## Detectors
+| Event | Cases | Its way after 1 / 5 / 15 / 30 / 60 min | Average after 15 min, USD | Size after 1 / 5 / 15 min | Result |
+|---|---|---|---|---|---|
+| Stacked footprint imbalance | 4191 | 47% / 49% / 47% / 48% / 49% | -0.27 | 1.15× / 1.08× / 1.03× | tells size, not direction |
+| Large-trade cluster | 2632 | 46% / 49% / 48% / 49% / 50% | -0.36 | 1.18× / 1.07× / 1.01× | tells size, not direction |
+| Upward liquidity sweep | 1429 | 47% / 48% / 46% / 43% / 43% | -0.65 | 1.22× / 1.11× / 1.07× | tells size, not direction |
+| Downward liquidity sweep | 1394 | 49% / 51% / 50% / 52% / 53% | -0.09 | 1.16× / 1.06× / 1.05× | tells size, not direction |
+| Aggression accelerating | 1224 | 47% / 48% / 49% / 50% / 50% | -0.19 | 1.13× / 1.06× / 1.02× | tells size, not direction |
+| Unusually large trade | 922 | 50% / 52% / 51% / 52% / 52% | 0.27 | 1.20× / 1.04× / 1.04× | tells size, not direction |
+| Aggressive continuation | 827 | 48% / 49% / 47% / 48% / 49% | -0.32 | 1.18× / 1.14× / 1.09× | tells size, not direction |
+| Abnormal activity | 364 | – / – / – / – / – | – | 1.41× / 1.20× / 1.15× | tells size, not direction |
+| CVD divergence | 349 | 48% / 47% / 52% / 50% / 48% | 0.23 | 1.17× / 1.03× / 0.97× | tells size, not direction |
+| Sell absorption candidate | 316 | 56% / 45% / 49% / 49% / 49% | -0.18 | 1.15× / 0.99× / 0.98× | tells size, not direction |
+| Volume climax candidate | 281 | 57% / 52% / 55% / 51% / 45% | 1.00 | 1.15× / 1.08× / 1.02× | tells size, not direction |
+| Stop-run candidate | 354 | 52% / 51% / 55% / 50% / 51% | 0.75 | 1.16× / 1.10× / 1.08× | no information found |
+| Buy absorption candidate | 309 | 54% / 54% / 53% / 54% / 53% | 0.24 | 1.10× / 1.11× / 1.10× | no information found |
+| Trapped seller candidate | 162 | 50% / 49% / 49% / 48% / 49% | -0.10 | 1.05× / 1.08× / 1.08× | no information found |
+| Failed breakout | 160 | 48% / 52% / 46% / 43% / 45% | -0.60 | 1.28× / 1.16× / 1.11× | no information found |
+| Trapped buyer candidate | 139 | 46% / 57% / 53% / 53% / 49% | 0.30 | 1.09× / 1.19× / 1.01× | no information found |
+| Volume level crossed | 69 | 40% / 52% / 47% / 49% / 73% | 1.13 | 1.03× / 0.91× / 1.01× | no information found |
+| Breakout held | 57 | 61% / 46% / 42% / 43% / 41% | -0.76 | 1.22× / 1.13× / 0.87× | no information found |
+| Volatility expanding | 36 | 50% / 53% / 57% / 52% / 52% | 0.21 | 2.68× / 1.76× / 1.74× | too few cases |
+| Volume level rejected | 34 | 59% / 59% / 53% / 68% / 67% | 2.33 | 1.00× / 1.04× / 1.40× | too few cases |
+| Seller exhaustion candidate | 32 | 46% / 38% / 63% / 43% / 38% | -0.20 | 0.72× / 0.89× / 0.85× | too few cases |
+| Buyer exhaustion candidate | 29 | 31% / 50% / 58% / 52% / 35% | -1.46 | 0.75× / 0.89× / 1.17× | too few cases |
+| Volatility compressed | 2 | – / – / – / – / – | – | 1.53× / 1.16× / 0.53× | too few cases |
+| Every minute, always buy | 10787 | 48% / 47% / 46% / 46% / 45% | -0.34 | 1.00× / 1.00× / 1.00× | comparison |
+| Random moments | 2690 | 48% / 48% / 49% / 51% / 49% | -0.15 | 0.99× / 1.02× / 0.99× | comparison |
+| Follow the last minute | 2083 | 47% / 50% / 50% / 51% / 51% | -0.10 | 1.02× / 1.01× / 1.00× | comparison |
+| Against the last minute | 2083 | 50% / 49% / 50% / 49% / 49% | 0.10 | 1.02× / 1.01× / 1.00× | comparison |
+| Follow the last 15 minutes | 1984 | 47% / 47% / 48% / 51% / 53% | -0.20 | 1.01× / 1.00× / 1.00× | comparison |
+
+**Reading it.** No detector told the direction, at any of the five horizons. "Its way" stays near 48 to 50%, like random moments; it is a little below 50% because the price sometimes does not move at all. Eleven detectors come before moves that are bigger than usual, mostly within the first minute. They are useful to wake you up, not to choose a side.
+
+What changed in the app because of this:
+- An event no longer counts as evidence for "up" or "down" anywhere. It is listed under "Noticed, but not counted".
+- Every event shows its own record when it is opened.
+- Event detection can hide the kinds without a measured effect.
+
+Order-book events (walls, withdrawals, moved orders, refills, vacuum, spread, icebergs) could not be tested, because past order books are not free. The phone and the laptop recorder collect their own record; it appears under Research lab, "Collected on this phone".
+
+## Microstructure features
+38 features were built and tested in the same way. Direction is the rank correlation with the price change that followed. Size is the rank correlation with how much the next range differed from the expected range (below), so a feature gets credit only for what it adds.
+
+| Feature | Direction | Size beyond expected | Result |
+|---|---|---|---|
+| Movement carries on or snaps back | +0.112 | -0.072 | rejected |
+| Trades come in bursts | -0.072 | -0.070 | rejected |
+| One-way share of the last 30 minutes | -0.061 | +0.055 | rejected |
+| Same side follows same side | -0.072 | -0.050 | rejected |
+| Net flow of small trades | +0.055 | +0.046 | rejected |
+| Price move, 15 minutes | +0.059 | +0.040 | rejected |
+| Fading intensity of buys against sells | -0.023 | +0.038 | rejected |
+| Distance from the 30-minute average price | +0.051 | +0.037 | rejected |
+| Prices crossed per second | -0.098 | +0.037 | rejected |
+| Trades per second against 30 minutes | +0.032 | +0.034 | rejected |
+| Volume against 30 minutes | +0.032 | +0.034 | rejected |
+| Volume high or low in the range | +0.070 | -0.030 | rejected |
+| Move per ounce against 30 minutes | -0.040 | -0.030 | rejected |
+| Repeated identical sizes, net | +0.013 | +0.029 | rejected |
+| Price move not explained by flow | -0.027 | +0.026 | rejected |
+| Place in the 30-minute range | +0.063 | +0.026 | rejected |
+| Price move, 5 minutes | -0.035 | +0.024 | rejected |
+| Impact of buying against selling | -0.027 | +0.024 | rejected |
+| Net aggression, 15 minutes | +0.046 | +0.023 | rejected |
+| Price move, 1 minute | -0.013 | +0.023 | rejected |
+| Movement: 5 minutes against 30 | +0.029 | -0.023 | rejected |
+| Up moves against down moves | +0.055 | +0.022 | rejected |
+| One-sided flow, either side | -0.045 | -0.022 | rejected |
+| Large against small traders | -0.018 | -0.021 | rejected |
+| Spread implied by price bounces (Roll) | -0.022 | +0.021 | rejected |
+| Movement: 1 minute against 30 | +0.035 | +0.019 | rejected |
+| Impact slope (Kyle) | -0.071 | -0.019 | rejected |
+| Average trade size against 30 minutes | +0.038 | +0.018 | rejected |
+| One-sidedness of volume (VPIN) | -0.096 | +0.018 | rejected |
+| Net flow of large trades | -0.029 | -0.013 | rejected |
+| Aggression speeding up | -0.011 | -0.013 | rejected |
+| Net aggression, 5 minutes | -0.035 | -0.012 | rejected |
+| Pull of the nearest $10 number | +0.017 | -0.012 | rejected |
+| Seconds without a trade | -0.036 | -0.012 | rejected |
+| Trades in a row on one side | -0.009 | -0.007 | rejected |
+| Net aggression, 1 minute | -0.019 | -0.006 | rejected |
+| Share of the movement from jumps | -0.030 | +0.003 | rejected |
+| Volume packed into few seconds | -0.046 | -0.002 | rejected |
+
+**Result: all 38 rejected.** None told the direction. In a first run on 126 of these hours, against a simple volatility measure, seven of them looked useful for the size of the next move (trades per second, prices crossed per second, volume, movement in the last one and five minutes and others). Measured against the expected range they added nothing: that formula already contains what they know. So they were not put into the app.
+
+**A mistake that was caught.** The first version of this test took each day's own average out before correlating. It then "showed" that a price high in its 30-minute range tends to fall (correlation -0.30 after an hour). That is an artefact: in a short sample the average already contains the future. With the corrected method the effect is gone.
+
+## Expected range
+How far the price travels in the next 5, 15, 30 and 60 minutes, from the highest to the lowest price. A small formula of the moves of the last 5, 30, 60 and 1,440 minutes, the volume and the half hour of the day. Fitted on 8,950 moments from 5 October to about 22 November 2026 and checked on later moments that it had not seen:
+
+| Next | Later moments | Ended inside the 80% band | Error | Error of a constant guess | Error of "as the last half hour" |
+|---|---|---|---|---|---|
+| 5 min | 5,123 | 83% | 0.344 | 0.474 | 0.361 |
+| 15 min | 4,915 | 81% | 0.323 | 0.435 | 0.347 |
+| 30 min | 4,610 | 79% | 0.323 | 0.423 | 0.351 |
+| 60 min | 4,013 | 77% | 0.325 | 0.412 | 0.361 |
+
+Errors are average differences of logarithms; smaller is better. The gain over the simple rule is real but modest. The band says nothing about the direction. It is made for the hours when real gold is open and should be fitted again every few months.
+
+## What this does not show
+18 days of one market in one period are a small sample. A detector without an effect here could have one in another period, and the opposite. The test does not include fees above, slippage or your reaction time.
