@@ -1,6 +1,6 @@
-# Tests of version 3.1
+# Tests of version 3.2
 
-Version 3.1 changes the words of the whole app and adds the story, page explanations and the word list. All tests below were run again on it, except `quant_pass.mjs` and the checks with real data, which are from 3.0.
+Version 3.2 adds “Buy or sell now?” with a refresh button, a faster connection check and the reload of missing trades after a pause. All tests below were run again on it, except `quant_pass.mjs`, which is from 3.0.
 
 Run on 27 December 2026 on the published code. Only tests that were executed are listed. Prices in these tests come from a test exchange (`test/mock.mjs`, `test/simulated_market.js`) that is not part of the app. Results on real trades are in `RESEARCH.md`.
 
@@ -13,8 +13,9 @@ Run on 27 December 2026 on the published code. Only tests that were executed are
 | `phase3.test.mjs` | the nine answers, scenarios, timeline, expected range, alert filters and merging | 14 of 14 |
 | `recorder.test.mjs` | recording equals the exchange, key and origin checks, alerts, restart, damaged file, low disk space | 7 of 7 |
 | `story.test.mjs` | the story on the Live page and the names of the signals | 6 of 6 |
-| All `*.test.mjs` together | | 100 of 100 |
-| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 19 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere | 24 of 24 |
+| `scalp.test.mjs` | the numbers behind “Buy or sell now?”: equal to the research code, no look into the future, no side in wild, quiet or old markets, its own live score | 9 of 9 |
+| All `*.test.mjs` together | | 110 of 110 |
+| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 19 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere, “Buy or sell now?” in every state, refresh | 30 of 30 |
 | `phone_test.py` | every page at iPhone size, workspaces, alerts, replay, paper trades, closed market, lost connection | 42 of 42 |
 | `passes.py` | passes as scalper, order-flow trader, mobile, design, data, security, speed, risk and quality tester; about 1,250 random taps | 49 of 49 |
 | `quant_pass.mjs` | event research on random prices: 680 events, 18 tests | no false claim |

@@ -115,5 +115,23 @@ How far the price travels in the next 5, 15, 30 and 60 minutes, from the highest
 
 Errors are average differences of logarithms; smaller is better. The gain over the simple rule is real but modest. The band says nothing about the direction. It is made for the hours when real gold is open and should be fitted again every few months.
 
+## Buy or sell now (version 3.2)
+
+A rule for the next seconds, made from 13 numbers: bought against sold over 3, 10, 30, 60 and 180 seconds, the move over the same times and over 15 minutes, and the number of buys against sells over 10 and 60 seconds. It was fitted on the first 10 of 18 days for the move of the next 10 seconds, then frozen. The other 8 days only checked it: 9,396 calls. The page shows nothing when the usual ten-second move is above 1.03 dollars, because the direction was a coin flip there in both parts.
+
+| Seconds after the call | Right after 10 s | Average, dollars an ounce | Better than zero on |
+|---|---|---|---|
+| 1 | 61.4% | 0.095 | 8 of 8 days |
+| 2 | 58.5% | 0.068 | 8 of 8 |
+| 3 | 56.4% | 0.053 | 8 of 8 |
+| 5 | 54.0% | 0.029 | 7 of 8 |
+| 10 | 51.0% | 0.004 | 4 of 8 |
+
+These are changes of the middle price, before any cost. The usual gap on OKX is 0.10 dollars, so the rule does not pay for its own trades.
+
+The first seconds are flattered. Past trades hold no quotes: the last traded price lags behind the buy and sell prices that were really on offer. A second test (`research/scalp3.js`, rows REAL COST) bought at the next buy trade and sold at the next sell trade. It gave a higher result than without costs, which is impossible. Those prices were too good to get, so that test is not valid and is only kept as a warning. The app counts its own live result with the middle of the real quotes, three seconds after each call, only while real gold is open.
+
+The test uses OKX only. The price of a broker can move earlier than OKX.
+
 ## What this does not show
 18 days of one market in one period are a small sample. A detector without an effect here could have one in another period, and the opposite. The test does not include fees above, slippage or your reaction time.

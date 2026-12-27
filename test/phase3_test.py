@@ -104,6 +104,32 @@ async def main():
                 if w: bad.append((t_,w))
             print('   jargon',bad,'no explanation',no); return not bad and not no
         await t('every page explains itself, and no trader words are left',pl)
+        # Which way now?
+        push="""s=>{const e=ATLAS.e;for(let i=0;i<40;i++){e.vnow+=80;e.trade({t:e.vnow-1,p:+(e.last.p+(i%8==7?.1*s:0)).toFixed(1),q:1.5,s,id:'q'+Math.random()})}e._sr=null}"""
+        h=await ctx(); await go(h,'live')
+        async def sc(): await h.wait_for_timeout(500); return (await h.inner_text('.sc')).replace('\n',' | ')
+        async def a():
+            first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'LOOK FOR BUYS' in u and 'LOOK FOR SELLS' in d and 'Buyers push' in u and 'Sellers push' in d and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
+        await t('which way now: first under the chart, up and down follow the trades',a)
+        async def a():
+            await h.locator('.sc').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '56 of 100' in x and '51 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
+        await t('which way now: the honest result opens with a tap',a)
+        async def a():
+            o=[]
+            for k,v in dict(age=0,old=4,late=9).items(): o.append(await h.evaluate("a=>{const e=ATLAS.e;e._sc.step=()=>({id:'up',side:1,age:a,v:.1,sd:.3,nb:3,ns:1,mv:.1,n60:50});e._sr=null;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",v))
+            for i in('even','wild','thin','gap','load','stale'): o.append(await h.evaluate("i=>{const e=ATLAS.e;e._sc.step=()=>({id:i,side:0,age:0,v:.01,sd:.3,nb:3,ns:1,mv:.1,n60:3});e._sw=0;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",i)); await h.wait_for_timeout(120)
+            print('  ',o); return o[0].endswith('LOOK FOR BUYS') and 'old' in o[1] and 'too late' in o[2] and o[3:]==['WAIT','TOO WILD','TOO QUIET','GAP TOO BIG','LOADING','NO LIVE DATA']
+        await t('which way now: every state has its own plain words',a)
+        async def a():
+            await h.evaluate("ATLAS.hold=true;ATLAS.gold={open:false,next:Date.now()+36e5,close:Date.now()-1e6};ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));0"); x=await h.inner_text('[data-mod=scalp]'); await h.locator('[data-r]').tap(); await h.wait_for_timeout(150); y=await h.inner_text('.scm'); print('  ',x.replace('\n',' | ')[:160]); return 'GOLD IS CLOSED' in x and 'LOOK' not in x and 'closed' in y
+        await t('which way now: no direction while gold is closed',a)
+        k=await ctx(sim=False)
+        async def a():
+            await go(k,'live'); await k.wait_for_timeout(3000); q=await k.evaluate("(()=>{window.__s=ATLAS.feed.socks[0];ATLAS.feed.lastMsg-=2000;ATLAS.feed.socks[0].onmessage=null;return 1})()"); await k.locator('[data-r]').tap(); await k.wait_for_timeout(200); m=await k.inner_text('.scm'); await k.wait_for_timeout(2500); s=await k.evaluate("[ATLAS.fs,ATLAS.feed.socks[0]!==window.__s,Date.now()-ATLAS.feed.lastMsg<1500]"); n=await k.evaluate("(()=>{window.__s=ATLAS.feed.socks[0];return 1})()"); await k.locator('[data-r]').tap(); await k.wait_for_timeout(200); m2=await k.inner_text('.scm'); same=await k.evaluate("ATLAS.feed.socks[0]===window.__s"); print('  ',m,s,m2,same); return 'Connecting' in m and s==['live',True,True] and 'Already the newest' in m2 and same
+        await t('refresh connects again when the data is old, and only looks again when it is fresh',a)
+        async def a():
+            r=await h.evaluate("(()=>{const e=ATLAS.e;delete e._sc.step;const t=performance.now();for(let i=0;i<300;i++){e._sw=0;e._sr=null;ATLAS.scalpNow()}return(performance.now()-t)/300})()"); print('   one look: %.2f ms'%r); return r<4
+        await t('which way now: one look is fast',a)
         async def st():
             await go(g,'live'); await g.wait_for_timeout(600); x=await g.inner_text('[data-mod=brief]'); await go(g,'words'); n=await g.locator('#wl div').count(); await g.fill('#wq','cvd'); m=await g.inner_text('#wl'); return 'One ounce of gold cost' in x and 'Last hour' in x and n>25 and 'Running score' in m
         await t('the live page tells the story in sentences; the word list finds trader words',st)

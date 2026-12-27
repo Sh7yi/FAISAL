@@ -9,7 +9,8 @@ const HELP={
   ['Blue line','All those bars added up, like the score in a game. Going up: buyers are winning. Going down: sellers are winning.'],
   ['Dashed lines','Prices that many people watch, for example the highest price of yesterday.'],
   ['Diamonds','Something unusual happened there. Tap one to read what.'],
-  ['Text below the chart','The same story in words.']],
+  ['Buy or sell now?','Who pushed in the last seconds: buyers or sellers. It says how old the push is, because it is only useful for a few seconds.'],
+  ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Bright stripes are big orders waiting. Dark means almost nobody is waiting there.',rows:[
   ['From left to right','Time. The right side is now.'],['From bottom to top','Price. Higher is more expensive.'],
@@ -59,7 +60,7 @@ const strip=k=>`<button class="hp" data-help="${k}"><span>${HELP[k].line}</span>
 app.helpSheet=k=>{const h=HELP[k];if(!h)return;app.sheet(`<h1>How to read this page</h1><p>${h.line}</p>${h.rows.length?`<dl class="hl">${h.rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`:''}<p class="note">${h.tip}</p><div class="row"><button class="btn p" id="hk">Got it</button><button class="btn" id="hw">Word list</button></div>`,s=>{$('#hk',s).onclick=()=>app.close();$('#hw',s).onclick=()=>{app.close();app.go('words')}})};
 // Puts the line on a page. Chart pages get it above the chart, the live page under it, all others under the title.
 app.helpIn=k=>{if(!HELP[k])return;const p=$('#page');if(!p||app.foc||app.rp||$('.hp',p))return;const h=strip(k);
-  if(k==='live')$('.mods',p)?.insertAdjacentHTML('afterbegin',h);
+  if(k==='live'){const f=$('.mods>[data-mod=scalp]:first-child',p);f?f.insertAdjacentHTML('afterend',h):$('.mods',p)?.insertAdjacentHTML('afterbegin',h)}
   else if(k==='heat'||k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - ${k==='heat'?50:52}px - ${$('.hp',p).offsetHeight}px)`}
   else if(k==='dom')p.insertAdjacentHTML('afterbegin',h);else if(k==='profile')$('#pi',p)?.insertAdjacentHTML('beforebegin',h);
   else if(k.startsWith('ask:'))$('#nt',p)?.insertAdjacentHTML('afterend',h);
