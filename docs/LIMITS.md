@@ -18,3 +18,4 @@
 - Weekends are thin: gold's main markets are closed and few ounces trade.
 - Events have no proven predictive value. Use the research lab, and treat one good result as chance until it repeats.
 - Not yet tested on a physical iPhone; tested in Chromium at iPhone sizes.
+- Live check of the published page on 27 December 2026 (a quiet Sunday): Hyperliquid ran with real data. OKX and Binance refused the test browser's network, so the finished page has not yet been seen live on them, nor on Bybit. Their raw feeds did answer from the owner's own connection in the UAE the same night.
