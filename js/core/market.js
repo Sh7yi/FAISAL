@@ -35,3 +35,5 @@ export class Clock{constructor(a,b){this.a=a;this.b=b;this.s=closedSpans(a,b);th
   find(t){let i=0,j=this.s.length;while(i<j){const m=i+j>>1;this.s[m][0]<=t?i=m+1:j=m}return i-1}
   to(t){const i=this.find(t);if(i<0)return t;const[s,e]=this.s[i];return t<e?s-this.c[i]:t-this.c[i]-(e-s)}
   from(u){let i=0,j=this.s.length;while(i<j){const m=i+j>>1;this.s[m][0]-this.c[m]<=u?i=m+1:j=m}i--;if(i<0)return u;return u+this.c[i]+(this.s[i][1]-this.s[i][0])}}
+// The price that today's change is measured from: the start of the day or, when there was no trading then (after a weekend), the moment gold opened. No price at that moment: no number. An older price is never used.
+export function since(now,day,open){if(open(day)>0)return{t:day,o:open(day)};if(isOpen(day))return null;for(let t=day;t<=now;t+=6e4)if(isOpen(t)){const o=open(t);return o>0?{t,o}:null}return null}
