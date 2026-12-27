@@ -120,6 +120,10 @@ async def main():
             m0=await g.evaluate('performance.memory?.usedJSHeapSize/1e6'); f=await g.evaluate("new Promise(r=>{let n=0,t0=performance.now(),w=0,l=t0;const k=t=>{w=Math.max(w,t-l);l=t;n++;t-t0<5000?requestAnimationFrame(k):r([n/5,w])};requestAnimationFrame(k)})"); pf=await g.evaluate('(a=>[a[a.length>>1],a[Math.floor(a.length*.95)]])([...ATLAS.ch.perf].sort((a,b)=>a-b))'); print('  fps, longest frame ms',f,'draw ms median, 95%',pf,'heap MB',m0); return f[0]>30
         await t('screen stays above 30 frames a second',a)
         print('  page errors',g.er); R.append(('no page errors in the main run',not g.er,str(g.er)[:200]))
+        q=await ctx()
+        async def a():
+            await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};ATLAS.connect('hyper')})()"); await q.wait_for_timeout(600); x=await q.inner_text('#last'); y=await q.inner_text('#page'); await q.wait_for_timeout(2500); z=await q.inner_text('#last'); return x=='–' and z=='–' and '% buyers' not in y
+        await t('changing market never leaves the old market\'s numbers on screen',a); await q.context.close()
         for v in('binance','bybit','hyper'):
             q=await ctx(venue=v)
             async def a(): 

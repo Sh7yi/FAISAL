@@ -3,9 +3,10 @@
 | Option | What it adds | Cost |
 |---|---|---|
 | Free (running now) | Four public exchange feeds | 0 |
-| Rithmic through a futures broker such as AMP | Real COMEX gold depth and trades | about $42 a month ($17 data + $25 connection) and an open futures account |
+| Rithmic's own app through a broker such as AMP | Real COMEX gold depth, seen in Rithmic's app, **not** in ATLAS | about $42 a month ($17 data + $25 connection) and an open futures account |
+| Rithmic feeding ATLAS | The same data inside ATLAS | about $142 a month ($17 data + $25 user + $100 for the programming connection), a futures account and a small server |
 | CME Globex licence, personal use | The exchange fee alone; it is included in or added to most platforms | $12.10 a month for COMEX depth, $12.50 from January 2027 |
-| Databento | COMEX depth, order by order, through one clean connection; past order books | $199 a month; past data charged by size from $0.50 per GB, with $125 free credit |
+| Databento | COMEX depth, order by order, through one clean connection; past order books | $199 a month, personal licence included; past data charged by size from $0.50 per GB, with $125 free credit |
 | CQG, dxFeed, institutional | Professional feeds | by quotation |
 
 Nothing has been bought. Check each price again before paying.
