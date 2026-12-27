@@ -75,6 +75,13 @@ async def main():
             i=await g.evaluate("(()=>{const x=ATLAS.e.det.ev.find(x=>x.type==='large'||x.type==='cluster');ATLAS.evSheet(x);return x.type})()"); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'hours of real past trades' in x and '30 min' in x and '1 hour' in x
         await t('an event shows its measured record and five outcomes',a)
         print('   errors',g.er[:2]); R.append(('no software errors',not g.er)); print('PASS' if not g.er else 'FAIL','no software errors'); await g.context.close()
+        c=await b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1,has_touch=True,is_mobile=True,bypass_csp=True,service_workers='block'); await c.add_init_script(MAP); bad=[]
+        for x in('https://www.okx.com/**','https://api.bybit.com/**','https://api.gold-api.com/**'): await c.route(x,rest)
+        for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings'):
+            g=await c.new_page(); e=[]; g.on('pageerror',lambda x:e.append(str(x)[:160])); g.on('console',lambda m:e.append(m.text[:160]) if m.type=='error' and '404' not in m.text else None); await g.goto('http://localhost:8123/#'+h); await g.wait_for_timeout(2600); r=await g.evaluate("[ATLAS.fs,ATLAS.page,ATLAS.err||0,document.querySelector('#page').innerText.length]")
+            if r[0]!='live' or r[1]!=h or r[2] or e or 'could not' in await g.inner_text('#toast'): bad.append((h,r,e[:1]))
+            await g.close()
+        R.append(('starting on any page',not bad)); print('PASS' if not bad else 'FAIL','starting directly on each of the 19 pages works',bad[:4]); await c.close()
         for sz,th in(((844,390),'dark'),((390,844),'light'),((375,667),'dark')):
             g=await ctx(*sz,theme=th); bad=[]
             for h in('live','heat','ask:now','ask:scen','ask:line','ask:det','scores','alerts'):
