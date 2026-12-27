@@ -22,10 +22,14 @@ These are gold perpetual futures. They follow gold, but they are **not** COMEX f
 
 ## Structure
 - `app/` everything that is published. No build step.
-- `app/js/core/` feeds, order book, bars, indicators, market structure, event detection, storage, history, research lab.
-- `app/js/ui/` chart, pages, the question page.
+- `app/js/core/` feeds, order book, bars, indicators, structure, gold calendar (`market.js`), event detection (`detect.js`), market reading (`brain.js`), alerts (`alerts.js`), event research (`events.js`), candle research (`lab.js`), practice review (`practice.js`), recording format (`pack.js`).
+- `app/js/ui/` chart, pages, brief, replay, research, recorder.
+- `recorder/` the optional program for the laptop.
 - `netlify/` optional relay (Binance history, economic calendar, US yields). Not running: GitHub Pages cannot run code.
 - `test/` tests. See `docs/TESTS.md`.
+
+## When real gold is closed
+COMEX and spot gold trade from Sunday 18:00 to Friday 17:00 New York time with an hour's break each day. Outside those hours ATLAS stops at the last price before the close and shows nothing new, unless weekend trading is asked for. Charts leave the closed time out.
 
 ## Documents
 `docs/DATA_AND_COSTS.md`, `docs/LIMITS.md`, `docs/TESTS.md`, `docs/MAINTENANCE.md`

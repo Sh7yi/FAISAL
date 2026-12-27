@@ -9,9 +9,16 @@
 
 **Not built**
 - Pepperstone MT5 link (needs a program on the laptop and a private server).
-- Alerts while the phone is locked (needs a server for push messages).
+- Alerts while the phone is locked need the recorder on the laptop (`recorder/README.md`) and, for the message itself, the free service ntfy.
 - Dollar index and live US yields (need the relay). Release dates are stored from the official Fed, BLS and BEA schedules and must be refreshed for later months.
 - Written answers from a general AI. "Ask ATLAS" uses fixed rules on live data; it understands its listed topics only.
+
+**Phase 2 parts that are only interpretation**
+- Absorption, exhaustion, iceberg, trapped traders, stop runs, climax and moved orders are marked "inferred". They describe a pattern; nobody can see who traded or why.
+- The brief counts evidence. The counts are not probabilities, and no accuracy is claimed.
+- Similar past moments and event research compare with random moments. On random test data they found nothing, as they should.
+- Event research on past trades has no order book, so book events (walls, withdrawals, vacuum, refills) can only be studied from your own recordings as they happen live.
+- US holidays other than Christmas, New Year and Good Friday can end early; ATLAS shows a note but keeps the normal closing time.
 
 **Other**
 - iPhone Safari may delete recordings of a page that is not on the Home Screen after about a week without use.

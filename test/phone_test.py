@@ -52,10 +52,24 @@ async def main():
                 x=g.get_by_role('button',name=n,exact=True).first; k=await g.evaluate('JSON.stringify(ATLAS.ch.S?.L||ATLAS.S.L||{})'); await x.tap(); await g.wait_for_timeout(250); st.append(k!=await g.evaluate('JSON.stringify(ATLAS.ch.S?.L||ATLAS.S.L||{})')); await x.tap(); await g.wait_for_timeout(150)
             print('  layer switches',st); return all(st)
         await t('layer buttons switch layers on and off',a)
-        for n in('▾','Indicators','Layers','Draw','Look','Workspace'):
+        async def ok(): return await g.evaluate("(()=>{const s=document.querySelector('#sheet');return !s.hidden&&s.scrollWidth<=s.clientWidth+1&&s.innerText.length>20})()")
+        for n in('▾','Indicators','Draw','ws','layers','look','det'):
             async def a(n=n):
-                await g.locator('.cw').get_by_role('button',name=n,exact=(n!='▾')).first.tap(); await g.wait_for_timeout(350); v=await g.evaluate("(()=>{const s=document.querySelector('#sheet');return !s.hidden&&s.scrollWidth<=s.clientWidth+1&&s.innerText.length>20})()"); await shot('sheet_'+('tf' if n=='▾' else n)); await g.locator('#shade').tap(position=dict(x=20,y=20)); await g.wait_for_timeout(200); return v
+                if n in('ws','layers','look','det'): await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(250); await g.locator(f'[data-m2={n}]').tap()
+                else: await g.locator('.cw').get_by_role('button',name=n,exact=(n!='▾')).first.tap()
+                await g.wait_for_timeout(350); v=await ok(); await shot('sheet_'+('tf' if n=='▾' else n)); await g.locator('#shade').tap(position=dict(x=20,y=20)); await g.wait_for_timeout(200); return v
             await t('sheet '+n,a)
+        async def a():
+            ids=await g.evaluate("(async()=>{const o=[];document.querySelector('[data-a=menu]').click();await 0;document.querySelector('[data-m2=ws]').click();for(const b of document.querySelectorAll('[data-w]'))o.push(b.dataset.w);ATLAS.close();return o})()"); bad=[]
+            for w in ids:
+                await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(150); await g.locator('[data-m2=ws]').tap(); await g.wait_for_timeout(150); await g.locator(f'[data-w="{w}"]').tap(); await g.wait_for_timeout(900); x=await g.inner_text('#page'); c=await g.evaluate("ATLAS.S.ws"); f=await g.evaluate("document.querySelector('#page').scrollWidth-document.querySelector('#page').clientWidth")
+                if c!=w or f>1 or any(q in x for q in('NaN','undefined','Infinity')): bad.append(w)
+                await shot('ws_'+w)
+            print('  ',len(ids),'workspaces',bad); return len(ids)>=10 and not bad
+        await t('every workspace opens cleanly',a)
+        async def a():
+            await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(150); await g.locator('[data-m2=ws]').tap(); await g.wait_for_timeout(150); await g.locator('[data-w="scalp"]').tap(); await g.wait_for_timeout(500); await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(150); await g.locator('[data-m2=ws]').tap(); m0=await g.evaluate('ATLAS.S.mods.join()'); await g.locator('[data-dn="brief"]').tap(); await g.wait_for_timeout(200); m1=await g.evaluate('ATLAS.S.mods.join()'); await g.fill('#wn','Mine'); await g.locator('#wsv').tap(); await g.wait_for_timeout(200); k=await g.evaluate("ATLAS.S.ws+Object.keys(ATLAS.S.wsSaved).join()"); await g.locator('#wdl').tap(); await g.wait_for_timeout(200); k2=await g.evaluate("Object.keys(ATLAS.S.wsSaved).length"); await g.evaluate('ATLAS.close()'); return m0!=m1 and 'uMine' in k and k2==0
+        await t('panels move, own workspace saves and deletes',a)
         async def a():
             v0=await g.evaluate('JSON.stringify([ATLAS.ch.v.mpp,ATLAS.ch.v.ppp])'); c=g.locator('.cbox canvas').first; bx=await c.bounding_box(); cdp=await g.context.new_cdp_session(g); X=bx['x']+180;Y=bx['y']+150
             T=lambda ty,pts:cdp.send('Input.dispatchTouchEvent',dict(type=ty,touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate(pts)]))
@@ -67,7 +81,8 @@ async def main():
             await T('touchEnd',[]); await g.wait_for_timeout(300); r1=await g.evaluate('ATLAS.ch.v.right??0'); print('  zoom',v0,v1,'pan',r0,r1); return v0!=v1 and r0!=r1
         await t('pinch zooms and one finger pans',a)
         async def a():
-            async with g.expect_download(timeout=5000) as d: await g.get_by_role('button',name='Snapshot',exact=True).first.tap()
+            await g.locator('.cw').get_by_role('button',name='Chart menu').tap(); await g.wait_for_timeout(250)
+            async with g.expect_download(timeout=5000) as d: await g.locator('[data-m2=shot]').tap()
             return (await d.value).suggested_filename.endswith('.png')
         await t('chart snapshot saves a picture',a)
         async def a():
@@ -80,9 +95,9 @@ async def main():
             await go(g,'replay'); await g.select_option('#rl','15'); await g.locator('#rg').tap(); await g.wait_for_function('!!ATLAS.rp',timeout=60000); await g.wait_for_timeout(500); s0=await g.evaluate('({t:ATLAS.rp.t,i:ATLAS.rp.i,mx:ATLAS.rp.e.trades.last?.t||0})'); await g.select_option('#sp','60'); await g.locator('#pl').tap(); await g.wait_for_timeout(3000); s1=await g.evaluate('({t:ATLAS.rp.t,i:ATLAS.rp.i,mx:ATLAS.rp.e.trades.last?.t||0,n:ATLAS.rp.e.trades.length})'); await shot('replay'); print('  ',s0,s1); return s1['t']>s0['t'] and s1['mx']<=s1['t'] and s1['i']>s0['i']
         await t('replay plays real order and never shows a later trade',a)
         async def a():
-            await g.fill('#lq','0.1'); await g.fill('#ls','3'); await g.locator('#bb').tap(); await g.wait_for_timeout(1500); o=await g.evaluate('JSON.stringify(ATLAS.rp.pos)'); await shot('replay_pos'); 
+            await g.fill('#lq','0.1'); await g.locator('#n3').tap(); await g.wait_for_timeout(300); await g.fill('#ls','3'); await g.fill('#lt','50'); await g.locator('#bb').tap(); await g.wait_for_timeout(700); o=await g.evaluate('JSON.stringify(ATLAS.rp.pos)'); await shot('replay_pos'); 
             if await g.locator('#px2').count(): await g.locator('#px2').tap()
-            await g.wait_for_timeout(400); await g.locator('#qx').tap(); await go(g,'journal'); await g.wait_for_timeout(500); await shot('journal'); x=await g.inner_text('#jl'); print('  ',o); return 'paper' in x
+            await g.wait_for_timeout(400); await g.locator('#mk').tap(); await g.fill('#bn','note'); await g.locator('#bs').tap(); await g.wait_for_timeout(300); await g.locator('#qx').tap(); await g.wait_for_timeout(600); rv=await g.inner_text('#sheet'); await shot('review'); await g.evaluate('ATLAS.close()'); await go(g,'replay'); await g.wait_for_timeout(500); sv=await g.inner_text('#ss'); assert 'Session review' in rv and 'Every trade had a stop' in rv and '1 trades' in sv and 'Continue' in sv, sv[:200]; await go(g,'journal'); await g.wait_for_timeout(500); await shot('journal'); x=await g.inner_text('#jl'); print('  ',(o or '')[:90]); return 'paper' in x
         await t('paper trade is written to the journal as paper',a)
         async def a():
             await g.locator('#jt').tap(); await g.fill('#sheet #b','0.1'); await g.fill('#sheet #c','3600'); await g.fill('#sheet #d','3610'); await g.fill('#sheet #f','1'); await g.locator('#sheet #sv').tap(); await g.wait_for_timeout(400); return '+99.00 USD' in await g.inner_text('#jl')
@@ -97,17 +112,30 @@ async def main():
             await go(g,'lab'); await g.select_option('#ld','7'); await g.locator('#ll').tap(); await g.wait_for_selector('#lt',timeout=60000); await g.locator('#lt').tap(); await g.wait_for_timeout(1500); await shot('lab'); x=await g.inner_text('#lr'); await g.locator('#la').tap(); await g.wait_for_timeout(9000); y=await g.inner_text('#lr'); await shot('lab_all'); return 'Last 40%' in x and y.count('Last 40%')>3
         await t('research lab tests one idea and all ideas',a)
         async def a():
+            await go(g,'evlab'); await g.select_option('#el','2'); await g.locator('#eg').tap(); await g.wait_for_selector('#ev1',timeout=110000); await g.wait_for_timeout(400); x=await g.inner_text('#eo'); await g.locator('tr[data-i]').first.tap(); await g.wait_for_timeout(400); y=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); await g.select_option('#ev1','900'); await g.wait_for_timeout(900); z=await g.inner_text('#eo'); await g.locator('[data-x]').first.tap(); await g.wait_for_timeout(500); w=await g.inner_text('#eo'); return 'real trades' in x and 'Last 40%' in y and 'NaN' not in x+y+z and 'No period' in w
+        await t('event research loads, explains, recalculates and removes',a)
+        async def a():
+            await go(g,'dom'); await g.wait_for_timeout(600); await g.locator('#dl [data-px]').nth(5).tap(); await g.wait_for_timeout(300); x=await g.inner_text('#sheet'); n=await g.evaluate('ATLAS.rules.length'); await g.locator('#pa').tap(); await g.wait_for_timeout(200); m=await g.evaluate('ATLAS.rules.pop()&&ATLAS.rules.length'); await g.get_by_role('button',name='Show changes').tap(); await g.wait_for_timeout(900); y=await g.inner_text('#dl'); await shot('dom_changes'); await g.get_by_role('button',name='Show traded').tap(); return 'Resting to buy' in x and m==n and 'Change 10s' in y
+        await t('order book: tap a price, set an alert, see changes',a)
+        async def a():
+            await go(g,'live'); await g.wait_for_timeout(400); await g.evaluate("ATLAS.ch.v.right=ATLAS.ch.add(ATLAS.ch.R,-600000);ATLAS.ch.dirty=true"); await g.wait_for_timeout(400); v=await g.locator('#jump').is_visible(); await g.locator('#jump').tap(); await g.wait_for_timeout(400); return v and not await g.locator('#jump').is_visible() and await g.evaluate('ATLAS.ch.v.right===null')
+        await t('the Newest button appears after scrolling back and returns',a)
+        async def a():
+            await go(g,'recorder'); await g.fill('#ru','localhost:1'); await g.locator('#rt').tap(); await g.wait_for_timeout(1500); x=await g.inner_text('#rs'); v=await g.evaluate("(async()=>{const b=await ATLAS.exportRecords(ATLAS.S.venue,0,Date.now());const u=new Uint8Array(await b.arrayBuffer());const r=await ATLAS.importRecords(u,ATLAS.S.venue);return[b.size,r.n,r.skip]})()"); print('  ',x,v); return 'does not answer' in x and v[0]>1000 and v[1]==0 and v[2]>0
+        await t('recorder page: clear message without a recorder; own recording exports and is not doubled',a)
+        async def a():
             await go(g,'ask'); o=[]
+            b0=await g.inner_text('#br')
             for q in await g.evaluate("[...document.querySelectorAll('[data-q]')].map(x=>x.dataset.q)"):
                 await g.fill('#aq',q) if await g.locator('#aq').count() else None; await g.evaluate("q=>[...document.querySelectorAll('[data-q]')].find(x=>x.dataset.q===q)?.click()",q); await g.wait_for_timeout(350); x=await g.inner_text('#page'); o.append('NaN' not in x and 'undefined' not in x)
-            await shot('ask'); print('  answers',len(o),sum(o)); return len(o)>8 and all(o)
+            await shot('ask'); print('  answers',len(o),sum(o)); return len(o)>8 and all(o) and 'What points up' in b0 and 'Conditions for a breakout' in b0
         await t('every suggested question gets an answer without broken numbers',a)
         async def a():
             await go(g,'settings'); await g.select_option('[data-k="theme"]','light'); await g.wait_for_timeout(300); await shot('settings_light'); await g.select_option('[data-k="cur"]','USD'); await go(g,'risk'); x=await g.inner_text('#ro'); await go(g,'settings'); await g.select_option('[data-k="cur"]','AED'); await go(g,'live'); await g.wait_for_timeout(1200); await shot('live_light'); await go(g,'settings'); await g.select_option('[data-k="theme"]','dark'); return 'USD' in x
         await t('theme and currency settings work',a)
         async def a():
             bad=[]
-            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more','ask'):
+            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more','ask','evlab','recorder'):
                 await go(g,h); x=await g.inner_text('#page')
                 for w in('NaN','undefined','Infinity','[object'): 
                     if w in x: bad.append((h,w))
@@ -149,10 +177,15 @@ async def main():
             q=await ctx(w,h)
             async def a():
                 bad=[]
-                for x in('live','heat','foot','dom','profile','radar','intel','replay','risk','alerts','health','settings'):
+                for x in('live','heat','foot','dom','profile','radar','intel','replay','risk','alerts','health','settings','ask','evlab','recorder'):
                     await go(q,x); o=await q.evaluate('[document.documentElement.scrollWidth-innerWidth,document.querySelector("#page").scrollWidth-document.querySelector("#page").clientWidth]')
                     if max(o)>1: bad.append((x,o))
                     if x in('live','risk'): await q.screenshot(path=f'/tmp/e2e/w{w}_{x}.png')
+                if w>h:
+                    await go(q,'live')
+                    for n in('Brief','Book','Trades','Events','Panels'): await q.locator('.tabs').get_by_text(n,exact=True).tap(); await q.wait_for_timeout(300); await q.screenshot(path=f'/tmp/e2e/land_{n}.png')
+                    z=await q.evaluate("(()=>{const c=document.querySelector('.cw canvas').getBoundingClientRect();return c.bottom<=innerHeight+1&&c.width>300})()")
+                    if not z: bad.append('chart does not fit')
                 print('  ',bad); return not bad and not q.er
             await t(f'fits a {w}×{h} screen',a); await q.context.close()
         await b.close(); f=[r for r in R if not r[1]]; print(len(R)-len(f),'passed',len(f),'failed',f)

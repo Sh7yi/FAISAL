@@ -1,0 +1,4 @@
+// Quantitative pass: on random prices no kind of event may look useful more often than chance allows.
+import * as EV from '../app/js/core/events.js';import {rng,study,STUDIES} from '../app/js/core/lab.js';
+let tests=0,low=0,claims=0,ev=0;for(let s=1;s<=14;s++){const r=rng(s*77);let p=3600,t=Date.UTC(2026,11,14,8);const T=[];while(T.length<26000){t+=Math.floor(-Math.log(r()+1e-9)*550);const d=r()<.5?1:-1;if(r()<.25)p=Math.round((p+(r()<.5?.1:-.1))*10)/10;T.push({t,p,q:Math.exp(3*r()-2),s:d,id:T.length})}const R=EV.pool([await EV.runTrades(T)]);ev+=R.ev.length;const ty=EV.types(R.ev);for(const[k]of ty){const x=EV.study(R,R.ev,k,{h:300,cost:0});if(x.all.n<10)continue;tests++;if(x.chance<=.05)low++;if(/^Better than random moments in both/.test(EV.verdict(x,ty.length)))claims++}}
+console.log(`events ${ev}, tests ${tests}, luck at or below 5%: ${low} (${(100*low/tests).toFixed(1)}%), called useful: ${claims}`);process.exit(claims>1||low/tests>.15?1:0);
