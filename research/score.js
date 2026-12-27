@@ -1,0 +1,8 @@
+import {runTrades,pool} from '../js/core/events.js';import {scorecard} from '../js/core/score.js';import {keys,get} from './bench.js';
+// Neighbouring hours are joined into one stretch, so the detector is not restarted inside a session.
+export async function stretches(say){const K=await keys(),S=[];for(const k of K){const l=S.at(-1);if(l&&k-l.at(-1)===36e5)l.push(k);else S.push([k])}return S}
+const f=(x,d=3)=>Number.isFinite(x)?+x.toFixed(d):null;
+export async function events(out,say,opt={}){const S=await stretches(),R=[],t0=Date.now();for(let i=0;i<S.length;i++){let T=[];for(const k of S[i]){const x=await get(k);for(const y of x)T.push(y)}T.sort((a,b)=>a.t-b.t);const r=await runTrades(T,{prog:p=>say(`stretch ${i+1} of ${S.length} ${Math.round(p*100)}%, ${Math.round((Date.now()-t0)/1000)} s`)});R.push(r)}
+  const at=[];let off=0;for(const r of R){at.push([off,r.t0]);off+=r.px.length+3600}const Q=pool(R);Q.at=i=>{let a=0;while(a+1<at.length&&at[a+1][0]<=i)a++;return at[a][1]+(i-at[a][0])*1000};say('scoring');await new Promise(r=>setTimeout(r));const s=scorecard(Q);
+  out.textContent=JSON.stringify({hours:f(Q.hours,1),trades:Q.n,days:new Set(S.map(x=>Math.floor(x[0]/864e5))).size,from:S[0]?.[0],to:S.at(-1)?.at(-1),limDir:f(s.limDir,4),limSize:f(s.limSize,4),tests:s.tests,q:[f(s.q1),f(s.q2)]})+'\n'+s.rows.map(r=>JSON.stringify([r.type,r.grade,r.found,r.h.map(c=>[c.n,c.nd,f(c.avg),f(c.z),f(c.hit,2),f(c.p,4),f(c.z1,2),f(c.z2,2),f(c.size,2),f(c.ps,4),f(c.s1,2),f(c.s2,2),c.dir,c.mv]),Object.entries(r.by).map(([k,c])=>[k,c.n,f(c.avg,2),f(c.hit,2),f(c.size,2),f(c.p,3)])])).join('\n');say('done in '+Math.round((Date.now()-t0)/1000)+' s')}
+export const features=async(o,say)=>(await import('./feat.js')).run(o,say);

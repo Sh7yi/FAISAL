@@ -1,0 +1,17 @@
+import {quantile,tzOffset} from './util.js';
+// How far the price usually travels next: the range from the highest to the lowest price of the coming minutes. It never says which way.
+// Fitted on past one-minute candles and checked on later candles that the fit had not seen (docs/RESEARCH.md).
+export const HS=[5,15,30,60];
+const NY='America/New_York',slot=t=>Math.floor(((t+tzOffset(NY,t))%864e5)/18e5);
+const ln=Math.log,avg=(a,i,n,f)=>{let s=0;for(let k=i-n+1;k<=i;k++)s+=f(a[k]);return s/n};
+// Facts at the end of minute i, from that minute and the ones before it.
+function facts(M,i){if(i<1440)return null;const r=x=>x.h-x.l;if(M[i].t-M[i-59].t>66e5)return null;let q=0;for(let k=i-29;k<=i;k++)q+=(M[k].c-M[k-1].c)**2;const a=Math.sqrt(q/30),b=avg(M,i,5,r),c=avg(M,i,60,r),d=avg(M,i,1440,r);if(!(a>0&&b>0&&c>0&&d>0))return null;return[1,ln(a),ln(b),ln(c),ln(d),ln((avg(M,i,15,x=>x.v)+.01)/(avg(M,i,240,x=>x.v)+.01))]}
+const ahead=(S,t,h)=>{let s=0,n=0;for(let k=1;k<=h;k+=5){s+=S[slot(t+k*6e4)]??1;n++}return ln(s/n)};
+export function rows(M,step=5){const o=[];for(let i=1440;i<M.length-60;i+=step){const f=facts(M,i);if(!f)continue;const y={};for(const h of HS){if(M[i+h].t-M[i].t!==h*6e4)continue;let H=-1/0,L=1/0;for(let k=i+1;k<=i+h;k++){if(M[k].h>H)H=M[k].h;if(M[k].l<L)L=M[k].l}y[h]=ln(H-L+.01)}o.push({t:M[i].t,f,y,r1:(M[i+1].h-M[i+1].l)/Math.exp(f[4])})}return o}
+function solve(X,Y){const n=X[0].length,A=Array.from({length:n},()=>Array(n+1).fill(0));X.forEach((x,k)=>{for(let i=0;i<n;i++){for(let j=0;j<n;j++)A[i][j]+=x[i]*x[j];A[i][n]+=x[i]*Y[k]}});for(let i=0;i<n;i++)A[i][i]+=1e-6*X.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];for(let j=0;j<n;j++)if(j!==i){const f=A[j][i]/A[i][i];for(let k=i;k<=n;k++)A[j][k]-=f*A[i][k]}}return A.map((r,i)=>r[n]/r[i])}
+export function fit(R){const s=Array(48).fill(0),c=Array(48).fill(0);for(const x of R){const k=slot(x.t+6e4);s[k]+=x.r1;c[k]++}const S=s.map((x,i)=>c[i]>10?+(x/c[i]).toFixed(3):null),w={};for(const h of HS){const Q=R.filter(x=>Number.isFinite(x.y[h])),X=Q.map(x=>[...x.f,ahead(S,x.t,h)]),b=solve(X,Q.map(x=>x.y[h])),e=Q.map((x,i)=>x.y[h]-X[i].reduce((a,v,k)=>a+v*b[k],0));w[h]={b:b.map(x=>+x.toFixed(4)),q:[.1,.25,.5,.75,.9].map(p=>+quantile(e,p).toFixed(4))}}return{S,w}}
+const guess=(W,f,t,h)=>{const x=[...f,ahead(W.S,t,h)],w=W.w[h],m=x.reduce((a,v,k)=>a+v*w.b[k],0);return w.q.map(q=>Math.exp(m+q))};
+// Later data: how often the range ended inside the bands, and how much better the middle is than two simple guesses.
+export function test(W,R){const o={};for(const h of HS){const Q=R.filter(x=>Number.isFinite(x.y[h]));let in8=0,in5=0,lo=0,a=0,b=0,c=0;const yb=quantile(Q.map(x=>x.y[h]),.5),nb=quantile(Q.map(x=>x.y[h]-x.f[1]),.5);for(const x of Q){const g=guess(W,x.f,x.t,h),y=Math.exp(x.y[h]);if(y>=g[0]&&y<=g[4])in8++;if(y>=g[1]&&y<=g[3])in5++;if(y<g[2])lo++;a+=Math.abs(x.y[h]-Math.log(g[2]));b+=Math.abs(x.y[h]-yb);c+=Math.abs(x.y[h]-x.f[1]-nb)}const n=Q.length;o[h]={n,in80:in8/n,in50:in5/n,below:lo/n,err:a/n,errConst:b/n,errLast:c/n}}return o}
+// M: finished one-minute candles, oldest first. Returns [10%, 25%, 50%, 75%, 90%] in dollars for each horizon, or null when history is missing.
+export function expected(W,M){const i=M.length-1,f=facts(M,i);if(!f)return null;const o={};for(const h of HS)o[h]=guess(W,f,M[i].t,h);return o}
