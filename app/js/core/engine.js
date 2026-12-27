@@ -11,7 +11,9 @@ export class Engine{
   delta(b,a,t){const B=this.book,p=[B.bb,B.qb,B.ba,B.qa];B.delta(b,a,t,(side,k,o,q)=>{const d=q-o;if(d>0)side>0?this.cur.addB+=d:this.cur.addA+=d;else side>0?this.cur.cutB-=d:this.cur.cutA-=d});this.cur.upd++;
     // Order flow imbalance at the best quotes (Cont, Kukanov and Stoikov).
     if(p[0]&&p[2]&&B.bb&&B.ba)this.cur.ofi+=(B.bb>=p[0]?B.qb:0)-(B.bb<=p[0]?p[1]:0)-(B.ba<=p[2]?B.qa:0)+(B.ba>=p[2]?p[3]:0);this.bookT=t;this.rev++}
-  trade(x){if(!(x.p>0&&x.q>0))return;const k=Math.round(x.p*100);this.trades.push(x);this.last=x;const m=Math.floor(x.t/6e4)*6e4;let r=this.mins.get(m);if(!r||r.src==='kline'&&!r.live){const old=r;r=newBar(m,x.p);r.live=true;r.full=this.joined>0&&m>=this.joined;if(old){r.k=old}this.mins.set(m,r)}addTrade(r,x.p,x.q,x.s,k);
+  // recTo: the newest trade restored from the recording. A market that resends recent trades on connection must not count them twice.
+  restore(T){const g=this.trades.a.reduce((m,x)=>Math.min(m,x.t),1/0),K=T.filter(x=>x.t<g);this.recTo=K.length?K.at(-1).t:0;this.trades.a=[...K,...this.trades.a];return K.length}
+  trade(x){if(!(x.p>0&&x.q>0)||x.t<=(this.recTo||0))return;const k=Math.round(x.p*100);this.trades.push(x);this.last=x;const m=Math.floor(x.t/6e4)*6e4;let r=this.mins.get(m);if(!r||r.src==='kline'&&!r.live){const old=r;r=newBar(m,x.p);r.live=true;r.full=this.joined>0&&m>=this.joined;if(old){r.k=old}this.mins.set(m,r)}addTrade(r,x.p,x.q,x.s,k);
     const c=this.cur;if(x.s>0){c.buy+=x.q;c.nb++}else{c.sell+=x.q;c.ns++}c.n++;if(x.p>c.h)c.h=x.p;if(x.p<c.l)c.l=x.p;if(x.q>c.mx)c.mx=x.q;const b=binOf(k);c.exe.set(b,(c.exe.get(b)||0)+x.q);this.lastTradeT=x.t;this.rev++;this.det.trade(x,k);this.emit('trade',x)}
   gap(g){this.gaps.push(g);if(this.gaps.length>500)this.gaps.shift();const a=Math.floor(g.from/6e4)*6e4,z=Math.floor(g.to/6e4)*6e4;if(g.why==='connection'||g.why==='trades')for(let t=a;t<=z;t+=6e4){const r=this.mins.get(t);if(r)r.full=false;this.hole=z}this.emit('gap',g)}
   // Called about four times a second. Closes one-second columns.
