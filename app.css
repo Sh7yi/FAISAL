@@ -74,4 +74,3 @@ input[type=range]{padding:0;height:34px;accent-color:var(--gold);border:0;backgr
 .gr{display:inline-block;font-size:12px;padding:1px 7px;border-radius:6px;background:var(--panel2);color:var(--dim);white-space:nowrap}.gr.way{color:var(--up)}.gr.against{color:var(--dn)}.gr.size{color:var(--gold)}.sm td{font-size:12.5px}
 .qa.no::after{display:none}
 .qa .meter{display:flex}.full .lqs{display:none}
-.five{display:inline-flex;gap:3px;vertical-align:middle}.five i{width:13px;height:9px;border-radius:2px;background:var(--panel2)}.five .on{background:var(--gold)}
