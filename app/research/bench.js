@@ -1,0 +1,12 @@
+import {trades} from '../js/core/hist.js';import {packTrades,unpackTrades} from '../js/core/store.js';
+const $=i=>document.getElementById(i),say=t=>$('s').textContent=t;let db;const P=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+const open=async()=>{if(db)return db;const r=indexedDB.open('atlas-research',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');return db=await P(r)};
+const S=async(m='readonly')=>(await open()).transaction('h',m).objectStore('h');
+export const keys=async()=>(await P((await S()).getAllKeys())).sort((a,b)=>a-b);export const get=async k=>unpackTrades(await P((await S()).get(k)));
+// Weekdays from 23 November to 18 December 2026, four hours of the New York session first, then the London morning, in an order that mixes the days.
+// Nothing after 18 December is used: that part stays untouched for later checks.
+const D=[];for(let t=Date.UTC(2026,10,23);t<=Date.UTC(2026,11,18);t+=864e5){const w=new Date(t).getUTCDay();if(w&&w<6&&t!==Date.UTC(2026,10,26)&&t!==Date.UTC(2026,10,27))D.push(t)}
+const mix=D.map((d,i)=>[i*7%D.length,d]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),plan=[];for(const d of mix)plan.push([d+13*36e5,4]);for(const d of mix)plan.push([d+7*36e5,3]);for(const d of mix)plan.push([d+1*36e5,3]);
+let run=false;async function collect(){if(run)return;run=true;const have=new Set(await keys());let n=0,t0=Date.now();for(const[a,h]of plan)for(let i=0;i<h&&run;i++){const f=a+i*36e5;if(have.has(f))continue;for(let k=0;k<4&&run;k++)try{const r=await trades('okx',f,f+36e5,{prog:(c,q)=>say(`hour ${have.size+1}: ${new Date(f).toISOString().slice(0,16)} ${c} trades ${Math.round(q*100)}%, ${n} hours in ${((Date.now()-t0)/6e4).toFixed(1)} min`),stop:()=>!run});if(!run)break;const b=packTrades(r.T);await P((await S('readwrite')).put(b,f));have.add(f);n++;break}catch(e){say('retry: '+e.message);await new Promise(r=>setTimeout(r,5000))}}run=false;say('collected '+have.size+' hours')}
+$('go').onclick=collect;$('stop').onclick=()=>{run=false};$('ev').onclick=async()=>(await import('./score.js')).events($('o'),say);$('ft').onclick=async()=>(await import('./score.js')).features($('o'),say);
+keys().then(k=>say(k.length+' hours are stored'));if(location.hash==='#go')collect();
