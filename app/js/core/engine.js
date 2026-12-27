@@ -27,7 +27,8 @@ export class Engine{
   fromCol(c){const B=this.book;B.reset();for(let i=0;i<c.q.length;i++){const v=c.q[i];if(!v)continue;const k=(c.lo+i)*BIN;if(v>0)B.b.set(Math.min(k+BIN-1,c.bb),v);else B.a.set(Math.max(k,c.ba),-v)}B.bb=c.bb;B.ba=c.ba;B.ready=true;B.t=c.t}
   // After recorded columns were put in front: follow every large order again from the first column.
   async reliq(){const H=this.heat.a,T=this.trades.a;if(!H.length)return;const L=new LiqMap,X=exeMap(T,H[0].t,1/0);let i=0;while(i<this.heat.a.length){const z=Math.min(i+600,this.heat.a.length);for(;i<z;i++)L.feed(this.heat.a[i],X.get(this.heat.a[i].t));await new Promise(r=>setTimeout(r))}this.liq=L;this.rev++}
-  prune(days=3){const x=this.now-days*864e5;for(const k of this.mins.keys())if(k<x)this.mins.delete(k);this.sorted=null}
+  // Counted in minutes that were traded, not in calendar days: a long weekend must not empty the history.
+  prune(days=3){const K=[...this.mins.keys()].sort((a,b)=>a-b);for(const k of K.slice(0,-days*1440))this.mins.delete(k);this.sorted=null}
   // Finished history from the exchange (one-minute candles). Never overwrites a minute built completely from live trades.
   addKlines(K,venue){for(const k of K){const r=this.mins.get(k.t);if(r&&(r.full||r.src==='trades'&&r.loaded))continue;if(r&&r.live){if(k.v>=r.v-1e-6){r.o=k.o;r.h=Math.max(k.h,r.h);r.l=Math.min(k.l,r.l)}continue}this.mins.set(k.t,{...k,src:'kline',dlo:Math.min(0,2*k.b-k.v),dhi:Math.max(0,2*k.b-k.v),cells:null,full:true,mx:0,kv:venue})}this.sorted=null;this.rev++}
   // Real historical trades (sorted). Rebuilds whole minutes with volume at price; from/to say which minutes are complete.
