@@ -4,7 +4,11 @@ Keeps recording gold while the phone is locked. Runs on your own laptop, costs n
 
 1. Download the ATLAS code (GitHub, branch `atlas`, Code → Download ZIP) and unpack it.
 2. Open the folder `recorder` and start `START_RECORDER.bat`. The window shows a key.
-3. Phone access: install Tailscale on the laptop and the phone, sign in to both with your account, then run `tailscale serve --bg 8787` on the laptop. Put the address it shows and the key into ATLAS → More → Recorder.
+3. Phone access: install Tailscale on the laptop and the phone, then start `CONNECT_PHONE.bat` on the laptop and sign in with the same account on both. Put the address it shows and the key into ATLAS → More → Recorder. Only your own devices can reach it.
+
+`START_RECORDER.bat` uses an installed Node.js. If there is none, it uses the copy that comes with the Codex app.
+
+The laptop must stay on and awake. While it sleeps, nothing is recorded, and the gap is marked.
 
 **Without Tailscale:** the recordings are files in `recorder/data`. Copy one to the phone and use "Open a recording".
 
