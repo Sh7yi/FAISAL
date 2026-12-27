@@ -1,7 +1,7 @@
 // History. Binance through ATLAS's own read-only relay (the exchange does not allow browsers to read it directly), OKX and Bybit directly.
 // Set when ATLAS runs on a host with its relay (netlify/edge-functions). Without it, Binance history, the live calendar and US yields are not available.
 export const cfg={relay:false};
-const needRelay=()=>{if(!cfg.relay)throw Error('needs the ATLAS relay, which this free host cannot run')};
+const needRelay=()=>{if(!cfg.relay)throw Error('does not give past data here')};
 const J=async(u,ms=12000)=>{if(u[0]==='/')needRelay();const r=await fetch(u,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error(r.status+' '+(await r.text()).slice(0,120));return r.json()};
 export const kBin=a=>a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],n:k[8],b:+k[9],split:true}));
 export const kByb=a=>a.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],n:0,b:+k[5]/2,split:false})).reverse();

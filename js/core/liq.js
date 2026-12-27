@@ -1,7 +1,7 @@
 import {quantile,binOf} from './util.js';
 // The life of every large displayed order level, followed second by second through the recorded order book.
 // How a level ended is worked out from the trades at its price. An exchange never says who placed or cancelled an order.
-export const FATE={open:'still shown',traded:'mostly traded',part:'partly traded, rest withdrawn',gone:'withdrawn without trading',moved:'moved to a price nearby',out:'left the visible book',cut:'recording stopped'};
+export const FATE={open:'still waiting',traded:'mostly used up by trades',part:'partly used, the rest was taken away',gone:'taken away unused',moved:'moved to a price nearby',out:'too far away to see now',cut:'recording stopped'};
 export class LiqMap{
   constructor({max=1500}={}){this.max=max;this.segs=[];this.act=new Map;this.conc=new Map;this.last=0;this.first=0;this.n=0;this.th=0}
   // c: one-second column {t, lo, q[] (bids positive, asks negative), bb, ba}. exe: Map of price bin -> ounces traded in that second.

@@ -26,7 +26,7 @@ export function isOpen(t){const L=local(t),d=Math.floor(L/DAY)*DAY,h=(L-d)/H;ret
 export function closedSpans(a,b){const o=[];for(let d=Math.floor(local(a)/DAY)*DAY-DAY;d<=local(b)+DAY;d+=DAY)for(const[x,y]of closedParts(d)){const s=toUtc(d+x*H),e=toUtc(d+y*H),l=o.at(-1);if(l&&s<=l[1]+1000)l[1]=Math.max(l[1],e);else o.push([s,e])}return o.filter(s=>s[1]>a&&s[0]<b)}
 // {open, close: when it last closed, next: when it reopens (or closes, while open)}
 export function status(t){const S=closedSpans(t-6*DAY,t+8*DAY),c=S.find(s=>t>=s[0]&&t<s[1]);if(c)return{open:false,close:c[0],next:c[1],long:c[1]-c[0]>2*H};const p=S.filter(s=>s[1]<=t).at(-1),n=S.find(s=>s[0]>t);return{open:true,since:p?.[1],next:n?.[0],long:n?n[1]-n[0]>2*H:false}}
-export function note(t){const L=local(t),d=Math.floor(L/DAY)*DAY,n=year(new Date(d).getUTCFullYear()).short.get(d);return n?n+': US holiday, gold can stop early today.':''}
+export function note(t){const L=local(t),d=Math.floor(L/DAY)*DAY,n=year(new Date(d).getUTCFullYear()).short.get(d);return n?n+': holiday in America. Gold can stop early today.':''}
 // The gold day starts at 18:00 New York time.
 export function goldDay(t){const L=local(t);let d=Math.floor(L/DAY)*DAY+18*H;if(d>L)d-=DAY;return toUtc(d)}
 export function prevGoldDay(t){let s=goldDay(t);for(let i=0;i<8;i++){const e=s;s=goldDay(s-H);let open=0;for(let x=s;x<e;x+=H)if(isOpen(x))open++;if(open>=6)return[s,e]}return null}

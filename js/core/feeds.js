@@ -1,10 +1,10 @@
 // Live market feeds. Each feed turns one venue's messages into: status, book snapshot/delta, trades. Nothing is ever made up:
 // when a sequence breaks, the book is thrown away and loaded again, and the gap is reported.
 export const VENUES={
- binance:{id:'binance',name:'Binance',inst:'XAUUSDT',kind:'Gold perpetual future',unit:'USDT',ctv:1,depth:'1,000 levels a side, then every change',ms:100,color:'#e8b04a',note:'Trades settle in USDT. One contract is one ounce.'},
- okx:{id:'okx',name:'OKX',inst:'XAU-USDT-SWAP',kind:'Gold perpetual future',unit:'USDT',ctv:.001,depth:'400 levels a side with order counts',ms:100,color:'#5aa9e6',note:'One contract is 0.001 ounce; sizes are shown in ounces.'},
- bybit:{id:'bybit',name:'Bybit',inst:'XAUUSDT',kind:'Gold perpetual future',unit:'USDT',ctv:1,depth:'200 levels a side',ms:100,color:'#c98bdb',note:'Trades settle in USDT.'},
- hyper:{id:'hyper',name:'Hyperliquid',inst:'xyz:GOLD',kind:'Gold perpetual future (on-chain)',unit:'USDC',ctv:1,depth:'20 levels a side with order counts',ms:500,color:'#66c2a5',note:'On-chain order book, 20 levels only.'}};
+ binance:{id:'binance',name:'Binance',inst:'XAUUSDT',kind:'Gold contract without an end date',unit:'USDT',ctv:1,depth:'1,000 prices on each side',ms:100,color:'#e8b04a',note:'Trades settle in USDT. One contract is one ounce.'},
+ okx:{id:'okx',name:'OKX',inst:'XAU-USDT-SWAP',kind:'Gold contract without an end date',unit:'USDT',ctv:.001,depth:'400 prices on each side',ms:100,color:'#5aa9e6',note:'One contract is 0.001 ounce; sizes are shown in ounces.'},
+ bybit:{id:'bybit',name:'Bybit',inst:'XAUUSDT',kind:'Gold contract without an end date',unit:'USDT',ctv:1,depth:'200 prices on each side',ms:100,color:'#c98bdb',note:'Trades settle in USDT.'},
+ hyper:{id:'hyper',name:'Hyperliquid',inst:'xyz:GOLD',kind:'Gold contract without an end date',unit:'USDC',ctv:1,depth:'20 prices on each side',ms:500,color:'#66c2a5',note:'Only the 20 best prices on each side.'}};
 const URLS={binance:['wss://fstream.binance.com/public/stream?streams=xauusdt@depth@100ms','wss://fstream.binance.com/market/stream?streams=xauusdt@aggTrade/xauusdt@markPrice@1s/xauusdt@ticker/xagusdt@ticker'],okx:['wss://ws.okx.com/ws/v5/public'],bybit:['wss://stream.bybit.com/v5/public/linear'],hyper:['wss://api.hyperliquid.xyz/ws']};
 export class Feed{
   // on: {status(state,msg), snap(bids,asks,t), delta(bids,asks,t), trade({t,p,q,s,id}), info(obj), gap({from,to,why}), rx(eventTime)}
