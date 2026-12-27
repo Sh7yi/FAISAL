@@ -115,7 +115,7 @@ How far the price travels in the next 5, 15, 30 and 60 minutes, from the highest
 
 Errors are average differences of logarithms; smaller is better. The gain over the simple rule is real but modest. The band says nothing about the direction. It is made for the hours when real gold is open and should be fitted again every few months.
 
-## Buy or sell now (version 3.2)
+## Buy or sell (version 3.2)
 
 A rule for the next seconds, made from 13 numbers: bought against sold over 3, 10, 30, 60 and 180 seconds, the move over the same times and over 15 minutes, and the number of buys against sells over 10 and 60 seconds. It was fitted on the first 10 of 18 days for the move of the next 10 seconds, then frozen. The other 8 days only checked it: 9,396 calls. The table leaves out moments with a usual ten-second move above 1.03 dollars, where the direction was a coin flip in both parts.
 
@@ -134,6 +134,49 @@ These are changes of the middle price, before any cost. The usual gap on OKX is 
 The first seconds are flattered. Past trades hold no quotes: the last traded price lags behind the buy and sell prices that were really on offer. A second test (`research/scalp3.js`, rows REAL COST) bought at the next buy trade and sold at the next sell trade. It gave a higher result than without costs, which is impossible. Those prices were too good to get, so that test is not valid and is only kept as a warning. The app counts its own live result with the middle of the real quotes, three seconds after each call, only while real gold is open.
 
 The test uses OKX only. The price of a broker can move earlier than OKX.
+
+## Does any combination earn money? (version 4.0)
+
+**No. Nothing passed.** Code: `app/js/core/edge.js` (ideas, exits, statistics, the same code the live page and the recorder run), `app/research/edge.js`, `app/research/learn.js`.
+
+- **Ideas:** 140 entries in six families (flow, momentum, reversal, absorption, sweep, breakout), each the same for buying and selling, times six exits (time, stop and target, leave when the flow turns). 840 combinations.
+- **Costs:** spread 0.12, commission 0.07, slippage 0.035, together 0.225 dollars an ounce. The spread is the median of 16.7 million real Pepperstone quotes from October to 18 December 2026 in the hours studied (0.11 to 0.12). Commission from the account's reports.
+- **Delay:** entry two seconds after the second in which the signal is finished. Checked again with four.
+- **Search days:** 18 days, 23 November to 18 December 2026, 153 usable hours. These days had been looked at before.
+- **Exam days:** 19 of 37 weekdays between 1 October and 20 November 2026. Never examined before. They are earlier in time than the search days, so this shows whether an idea holds on other days, not a forecast.
+- **Sealed days:** the other 18 weekdays. Not opened, because nothing earned it.
+
+**Search.** 753 combinations had at least 40 trades on 8 days. 327 were above zero before costs, 41 after. The best had t = 1.48. When every idea's own average is removed and whole days are drawn again, the best of the useless rest has t above 3.5 half of the time. So the best result is what luck gives (p = 0.998).
+
+| Family | Tested | Above zero after costs | Average, dollars an ounce |
+|---|---|---|---|
+| flow | 144 | 5 | -0.256 |
+| momentum | 125 | 14 | -0.309 |
+| reversal | 88 | 11 | -0.274 |
+| absorption | 180 | 8 | -0.269 |
+| sweep | 72 | 0 | -0.230 |
+| breakout | 144 | 3 | -0.271 |
+
+**Exam.** Eight combinations were chosen before the exam days were opened: above zero in both halves of the search days.
+
+| Combination | Search net | Exam trades | Exam net | t | Four seconds late |
+|---|---|---|---|---|---|
+| flow.60-0.8-3-0, 10 min | 0.460 | 67 | 0.261 | 0.41 | 0.107 |
+| flow.60-0.8-3-1, 10 min | 0.628 | 39 | 0.527 | 0.61 | 0.480 |
+| momentum.300-3-1.5-0, 30 s | 0.488 | 49 | -0.433 | -1.83 | -0.632 |
+| momentum.300-3-1.5-1, 30 s | 0.437 | 44 | -0.525 | -1.97 | -0.768 |
+| absorption.60-0.7-1.5-0.5-1, 10 min | 0.344 | 46 | -0.777 | -1.10 | -0.792 |
+| absorption.30-0.7-3-0-1, 10 min | 0.487 | 21 | -0.651 | -0.79 | -0.756 |
+| absorption.60-0.5-1.5-0.5-1, 10 min | 0.248 | 78 | -0.810 | -1.26 | -0.749 |
+| reversal.60-2.5-3-1, stop 1.5 target 4 | 0.344 | 41 | -0.116 | -0.15 | -0.355 |
+
+The two flow rules are almost the same rule. They stayed above zero, but t = 0.4 to 0.6 is far from proof.
+
+**Learned mix.** Ridge regression on 48 measurements, judged on left-out days: no horizon from 30 seconds to 10 minutes was clearly above zero after costs (best of 12 lines t = 1.75). Frozen and applied to the exam days, it lost where it traded often: 5 minutes net -0.558 (476 trades, t = -3.0), 10 minutes net -0.739 (387 trades, t = -2.7).
+
+**What follows from it.** The page says WAIT unless a rule earned money in the exam (t of 1 or more), again on the sealed days (at least 40 trades, t of 2 or more), and its practice trades do not disagree. All nine rules on trial keep collecting practice trades at live prices.
+
+**Limits.** The signals and the prices are from OKX; only the size of the costs is from the broker. Trades hold no quotes, so results of the first seconds are flattered (see "Buy or sell"). Waiting orders are not in old data, so ideas that need them could not be tested. 37 days are few: a small edge could still be hidden.
 
 ## What this does not show
 18 days of one market in one period are a small sample. A detector without an effect here could have one in another period, and the opposite. The test does not include fees above, slippage or your reaction time.

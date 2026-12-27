@@ -92,7 +92,7 @@ async def main():
             w=re.findall(r'(?i)\b(buy now|sell now|strong buy|strong sell|guaranteed profit|sure profit|\d+% chance of (?:profit|winning))',allt); rep('Risk specialist','no buy or sell advice and no promise anywhere',not w,w[:3]); await g.context.close()
         if '10' in want:
             for sz in((390,844),(844,390)):
-                g=await ctx(*sz); import random; rnd=random.Random(7); n=0; T0=time.time(); pages=('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings')
+                g=await ctx(*sz); import random; rnd=random.Random(7); n=0; T0=time.time(); pages=('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','results','journal','risk','alerts','recorder','health','settings')
                 while time.time()-T0<75:
                     if rnd.random()<.12: await go(g,rnd.choice(pages))
                     await g.evaluate("""r=>{const E=[...document.querySelectorAll('button,select,input[type=checkbox],summary,[data-i],[data-px]')].filter(e=>e.offsetParent&&!e.disabled&&!/Delete recordings|Tap again/.test(e.textContent));const e=E[Math.floor(r*E.length)];if(!e)return;if(e.tagName==='SELECT'){e.selectedIndex=Math.floor(r*7919%1*e.options.length);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}else e.click()}""",rnd.random()); n+=1
