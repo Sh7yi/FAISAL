@@ -1,0 +1,20 @@
+# Known limits
+
+**Not possible with the free data**
+- COMEX depth and COMEX volume: needs a paid licence.
+- Past heatmaps from before you used ATLAS: past order books are not free. The heatmap starts when the app opens and is recorded on the phone.
+- Hidden orders. ATLAS can see trades larger than the displayed size and calls it "possible refill"; it never confirms an iceberg.
+- Who placed an order, or why it was cancelled. Cancelled orders are reported as removed, not as manipulation.
+- Total market volume of spot gold. It does not exist as a single number.
+
+**Not built**
+- Pepperstone MT5 link (needs a program on the laptop and a private server).
+- Alerts while the phone is locked (needs a server for push messages).
+- Dollar index and live US yields (need the relay). Release dates are stored from the official Fed, BLS and BEA schedules and must be refreshed for later months.
+- Written answers from a general AI. "Ask ATLAS" uses fixed rules on live data; it understands its listed topics only.
+
+**Other**
+- iPhone Safari may delete recordings of a page that is not on the Home Screen after about a week without use.
+- Weekends are thin: gold's main markets are closed and few ounces trade.
+- Events have no proven predictive value. Use the research lab, and treat one good result as chance until it repeats.
+- Not yet tested on a physical iPhone; tested in Chromium at iPhone sizes.
