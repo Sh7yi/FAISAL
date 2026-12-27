@@ -1,6 +1,6 @@
-import {runTrades,pool} from '../js/core/events.js';import {scorecard} from '../js/core/score.js';import {keys,get} from './bench.js';
+import {runTrades,pool} from '../js/core/events.js';import {scorecard} from '../js/core/score.js';import {keys,get,NEW0} from './bench.js';
 // Neighbouring hours are joined into one stretch, so the detector is not restarted inside a session.
-export async function stretches(say){const K=await keys(),S=[];for(const k of K){const l=S.at(-1);if(l&&k-l.at(-1)===36e5)l.push(k);else S.push([k])}return S}
+export async function stretches(say,lo=NEW0,hi=1/0){const K=(await keys()).filter(k=>k>=lo&&k<hi),S=[];for(const k of K){const l=S.at(-1);if(l&&k-l.at(-1)===36e5)l.push(k);else S.push([k])}return S}
 const f=(x,d=3)=>Number.isFinite(x)?+x.toFixed(d):null;
 export async function events(out,say,opt={}){const S=await stretches(),R=[],t0=Date.now();for(let i=0;i<S.length;i++){let T=[];for(const k of S[i]){const x=await get(k);for(const y of x)T.push(y)}T.sort((a,b)=>a.t-b.t);const r=await runTrades(T,{prog:p=>say(`stretch ${i+1} of ${S.length} ${Math.round(p*100)}%, ${Math.round((Date.now()-t0)/1000)} s`)});R.push(r)}
   const at=[];let off=0;for(const r of R){at.push([off,r.t0]);off+=r.px.length+3600}const Q=pool(R);Q.at=i=>{let a=0;while(a+1<at.length&&at[a+1][0]<=i)a++;return at[a][1]+(i-at[a][0])*1000};say('scoring');await new Promise(r=>setTimeout(r));const s=scorecard(Q);
