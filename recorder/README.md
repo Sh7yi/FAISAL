@@ -4,7 +4,7 @@ Keeps recording gold while the phone is locked. Runs on your own laptop, costs n
 
 1. Download the ATLAS code (GitHub, branch `atlas`, Code → Download ZIP) and unpack it.
 2. Open the folder `recorder` and start `START_RECORDER.bat`. The window shows a key.
-3. Phone access: install Tailscale on the laptop and the phone, then start `CONNECT_PHONE.bat` on the laptop and sign in with the same account on both. Put the address it shows and the key into ATLAS → More → Recorder. Only your own devices can reach it.
+3. Phone access: install Tailscale on the laptop and the phone, then start `CONNECT_PHONE.bat` on the laptop and sign in with the same account on both. In ATLAS on the phone open More, Recorder, and enter the address and the 6 numbers from the recorder window. The numbers work once and change every ten minutes. Only your own devices can reach it.
 
 `START_RECORDER.bat` uses an installed Node.js. If there is none, it uses the copy that comes with the Codex app.
 
@@ -12,7 +12,11 @@ The laptop must stay on and awake. While it sleeps, nothing is recorded, and the
 
 **Without Tailscale:** the recordings are files in `recorder/data`. Copy one to the phone and use "Open a recording".
 
-**Alerts to a locked phone (optional):** install the free app ntfy, subscribe to the topic in `config.json`, set `"push": true` and restart. The message (rule name and gold price) then passes through ntfy.sh, an outside service. The topic name is random; treat it like a password.
+**Alerts to a locked phone:** ATLAS, More, Recorder, "Turn on and send a test". The laptop sends the message through the push service of the phone's maker (Apple for an iPhone, iOS 16.4 or newer, ATLAS opened from the Home Screen). The text is encrypted for that one phone. No extra app and no account. The older way through the app ntfy still works with `"push": true` in `config.json`.
+
+**Practice trades:** the recorder follows the ideas on trial day and night with pretend trades at the real prices (`paper.jsonl`). It cannot send an order.
+
+**History:** with `"history": true` it also collects old public trades of the last 88 days, hour by hour, about ten requests a second at most (`history/okx`). It stops when the disk gets too full.
 
 What it records: the order book once a second (400 price steps of $0.10), every trade, complete minutes with volume at price, and detected events. By default only while real gold is open.
 

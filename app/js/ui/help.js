@@ -9,7 +9,8 @@ const HELP={
   ['Blue line','All those bars added up, like the score in a game. Going up: buyers are winning. Going down: sellers are winning.'],
   ['Dashed lines','Prices that many people watch, for example the highest price of yesterday.'],
   ['Diamonds','Something unusual happened there. Tap one to read what.'],
-  ['Buy or sell now?','Who pushed in the last seconds: buyers or sellers. It says how old the push is, because it is only useful for a few seconds.'],
+  ['Trade now?','WAIT is the normal answer. It only says BUY or SELL when a rule has proved that it earns money after costs.'],
+  ['Who pushes?','Who was stronger in the last seconds, buyers or sellers. It says how old that is, because it is only useful for a few seconds.'],
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Bright stripes are big orders waiting. Dark means almost nobody is waiting there.',rows:[
@@ -51,6 +52,7 @@ const HELP={
  journal:{line:'Write down your trades and thoughts. Later you see what works for you.',rows:[],tip:'Write why you made a trade before you know how it ends.'},
  risk:{line:'Before you trade: how much can I lose, and how big may the trade be?',rows:[['Lot','A size. One lot is 100 ounces. When gold moves 1 dollar, one lot wins or loses 100 dollars.'],['Stop','The point where you give up and close the trade, so that a loss stays small.'],['Leverage','Trading with borrowed money. It makes wins and losses bigger.'],['Money blocked','What your broker puts aside while the trade is open.']],tip:'Most people who trade gold for a short time lose money. Only use money you can lose.'},
  alerts:{line:'I can make a sound when something happens, so you do not have to watch.',rows:[['Easiest','Tap “New alert”, choose “Price rises to”, write a price, save.'],['Ready to use','Four alerts that are already made.'],['Test it on past trades','See how often it would have called you.']],tip:'An alert says “look now”. It never says buy or sell.'},
+ results:{line:'The honest answer, with every number. No rule may say BUY or SELL before it proves itself here.',rows:[['Old days','The days on which I searched for ideas. These numbers always look too good.'],['New days','Days that no test had ever seen. This is the exam.'],['Live','Practice trades with the real prices of the moment. No real money.'],['proof / no proof','Proof means: it earned money in the exam, and clearly more than luck.'],['Deepest fall on the way','The biggest loss from a top to a bottom, when all trades are added up.']],tip:'A coin is also right half of the time. Only look at what is left after costs.'},
  recorder:{line:'A small helper on your laptop. It saves the gold market while your phone sleeps.',rows:[],tip:'The laptop must be on and awake.'},
  health:{line:'Can you trust the numbers right now? This page tells you.',rows:[],tip:'If the dot at the top right is not green, the numbers may be old.'}};
 // [word in this app, word that traders use, meaning]

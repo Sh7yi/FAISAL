@@ -84,7 +84,7 @@ async def main():
         JARGON=r"(?i)\b(delta|cvd|liquidity|absorption|absorb\w*|aggress\w*|bids?|asks|spread|volatility|volatile|imbalance|inferred|withdrawn|divergence|exhaustion|sweep|vacuum|iceberg|value area|point of control|poc|vah|microprice|median|drawdown|resting|regime|detector|bullish|bearish|order book|quotes?|entry|percentile)\b"
         async def pl():
             import re as r_; bad=[]; no=[]
-            for h in('live','heat','foot','dom','ask:now','ask:scen','ask:line','ask:det','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings','more'):
+            for h in('live','heat','foot','dom','ask:now','ask:scen','ask:line','ask:det','profile','radar','intel','replay','lab','evlab','scores','results','journal','risk','alerts','recorder','health','settings','more'):
                 k,_,q=h.partition(':')
                 if q: await tab(g,q)
                 else: await go(g,k)
@@ -107,22 +107,33 @@ async def main():
         # Which way now?
         push="""s=>{const e=ATLAS.e;for(let i=0;i<40;i++){e.vnow+=80;e.trade({t:e.vnow-1,p:+(e.last.p+(i%8==7?.1*s:0)).toFixed(1),q:1.5,s,id:'q'+Math.random()})}e._sr=null}"""
         h=await ctx(); await go(h,'live')
-        async def sc(): await h.wait_for_timeout(500); return (await h.inner_text('.sc')).replace('\n',' | ')
+        async def sc(): await h.wait_for_timeout(500); return (await h.inner_text('.le')).replace('\n',' | ')
         async def a():
-            first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'LOOK FOR BUYS' in u and 'LOOK FOR SELLS' in d and 'Buyers push' in u and 'Sellers push' in d and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
+            first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'BUYERS' in u and 'SELLERS' in d and 'They push' in u and 'They push' in d and 'WAIT' in x and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
         await t('which way now: first under the chart, up and down follow the trades',a)
         async def a():
-            await h.locator('.sc').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '58 of 100' in x and '52 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
+            await h.locator('.le').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '58 of 100' in x and '52 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
         await t('which way now: the honest result opens with a tap',a)
         async def a():
             o=[]
-            for k,v in dict(age=0,old=4,late=9).items(): o.append(await h.evaluate("a=>{const e=ATLAS.e;e._sc.step=()=>({id:'up',side:1,age:a,v:.1,sd:.3,nb:3,ns:1,mv:.1,n60:50});e._sr=null;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",v))
-            for i in('even','wild','thin','gap','load','stale'): o.append(await h.evaluate("i=>{const e=ATLAS.e;e._sc.step=()=>({id:i,side:0,age:0,v:.01,sd:.3,nb:3,ns:1,mv:.1,n60:3});e._sw=0;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",i)); await h.wait_for_timeout(120)
-            print('  ',o); return o[0].endswith('LOOK FOR BUYS') and 'old' in o[1] and 'too late' in o[2] and o[3:]==['WAIT','WAIT, too fast','TOO QUIET','GAP TOO BIG','LOADING','NO LIVE DATA']
+            for k,v in dict(age=0,old=4,late=9).items(): o.append(await h.evaluate("a=>{const e=ATLAS.e;e._sc.step=()=>({id:'up',side:1,age:a,v:.1,sd:.3,nb:3,ns:1,mv:.1,n60:50});e._sr=null;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.le').innerText.replace(/\\n/g,' ')}",v))
+            for i in('even','wild','thin','gap','load','stale'): o.append(await h.evaluate("i=>{const e=ATLAS.e;e._sc.step=()=>({id:i,side:0,age:0,v:.01,sd:.3,nb:3,ns:1,mv:.1,n60:3});e._sw=0;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.le').innerText.replace(/\\n/g,' ')}",i)); await h.wait_for_timeout(120)
+            print('  ',o); return all('BUYERS' in q for q in o[:3]) and 'New' in o[0] and 'Almost too late' in o[1] and 'Too late now' in o[2] and all(w in q for w,q in zip(('NOBODY','TOO FAST','QUIET','BIG GAP','LOADING','NO DATA'),o[3:]))
         await t('which way now: every state has its own plain words',a)
         async def a():
-            await h.evaluate("ATLAS.hold=true;ATLAS.gold={open:false,next:Date.now()+36e5,close:Date.now()-1e6};ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));0"); x=await h.inner_text('[data-mod=scalp]'); await h.locator('[data-r]').tap(); await h.wait_for_timeout(150); y=await h.inner_text('.scm'); print('  ',x.replace('\n',' | ')[:160]); return 'GOLD IS CLOSED' in x and 'LOOK' not in x and 'closed' in y
+            await h.evaluate("ATLAS.hold=true;ATLAS.gold={open:false,next:Date.now()+36e5,close:Date.now()-1e6};ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));0"); x=await h.inner_text('[data-mod=scalp]'); await h.locator('[data-r]').tap(); await h.wait_for_timeout(150); y=await h.inner_text('.scm'); print('  ',x.replace('\n',' | ')[:160]); return 'CLOSED' in x and 'BUYERS' not in x and 'closed' in y
         await t('which way now: no direction while gold is closed',a)
+        w=await ctx(); await go(w,'live')
+        async def a():
+            js="""o=>{const A=ATLAS,I='flow.60-0.8-3-0|10m',r=A.P.rules.find(x=>x.id===I),g={n:100,net:.4,t:2.6,win:.6,dd:3};A.edge={combos:840,positive:41,trades:'x',days:18,cost:.225,fams:[],rules:{[I]:o==='none'?{}:o==='bad'?{check:g,last:{...g,net:-.2}}:{check:g,last:g}}};A._pv=null;A.P.pos.clear();if(o!=='silent')A.P.pos.set(I,{r,s:1,t:A.e.now-(o==='old'?9000:500),at:A.e.now+1e9,A:1,why:'Because of a test.',state:'wait'});const d=A.decide();A.P.pos.clear();return d[0]}"""
+            o=[await w.evaluate(js,q) for q in('none','bad','silent','old','good')]; print('  ',o); return o==['WAIT','WAIT','WAIT','WAIT','▲ BUY']
+        await t('buy or sell is only said by a rule with proof from unseen days, and only while it is new',a)
+        async def a():
+            await w.evaluate("ATLAS.loadEdge()"); r=await w.evaluate("""(async()=>{const A=ATLAS,e=A.e,I='flow.60-0.8-3-0|10m';A.gold={open:true};A.newPaper();const id=setInterval(()=>{},1e9);let n=0;for(let k=0;k<75;k++){for(let i=0;i<9;i++){e.vnow+=100;e.trade({t:e.vnow-1,p:+(e.last.p+(i===8&&k%3==0?.1:0)).toFixed(1),q:6,s:1,id:'p'+k+'.'+i})}e.vnow+=100;const p=Math.round(e.last.p*100);e.snap([[(p-10)/100,5]],[[p/100,5]],e.vnow);e.tick(e.vnow);if(e.secs.last.t!==n){n=e.secs.last.t;A.P.second(e,n)}A.P.quote(e.now,e.book.bb/100,e.book.ba/100)}const o=A.P.open();return[A.P.need,o.length,o[0]?.s,o[0]&&Math.abs(o[0].gap-.1)<.001,A.practice()]})()"""); await w.locator('.prac').tap(); await w.wait_for_timeout(300); x=await w.inner_text('#sheet'); await w.evaluate('ATLAS.close()'); print('  ',r,x[:200].replace('\n',' | ')); return r[0]==0 and r[1]>0 and r[2]==1 and r[3] and 'I pretend to buy' in r[4] and 'Pretend buy' in x and 'It gives up at' in x and not __import__('re').search(JARGON,x)
+        await t('a practice trade opens by itself at the real prices and explains itself',a)
+        async def a():
+            await go(w,'results'); x=await w.inner_text('#page'); n=await w.locator('table tr[data-i]').count(); await w.locator('table tr[data-i]').first.tap(); await w.wait_for_timeout(300); y=await w.inner_text('#sheet'); await w.evaluate('ATLAS.close()'); return n==9 and 'Each one paid the costs' in x and not __import__('re').search(JARGON,x+y) and not any(q in x+y for q in('NaN','undefined','Infinity'))
+        await t('the results page shows every idea with its proof or its failure',a)
         k=await ctx(sim=False)
         async def a():
             await go(k,'live'); await k.wait_for_timeout(3000); q=await k.evaluate("(()=>{window.__s=ATLAS.feed.socks[0];ATLAS.feed.lastMsg-=2000;ATLAS.feed.socks[0].onmessage=null;return 1})()"); await k.locator('[data-r]').tap(); await k.wait_for_timeout(200); m=await k.inner_text('.scm'); await k.wait_for_timeout(2500); s=await k.evaluate("[ATLAS.fs,ATLAS.feed.socks[0]!==window.__s,Date.now()-ATLAS.feed.lastMsg<1500]"); n=await k.evaluate("(()=>{window.__s=ATLAS.feed.socks[0];return 1})()"); await k.locator('[data-r]').tap(); await k.wait_for_timeout(200); m2=await k.inner_text('.scm'); same=await k.evaluate("ATLAS.feed.socks[0]===window.__s"); print('  ',m,s,m2,same); return 'Connecting' in m and s==['live',True,True] and 'Already the newest' in m2 and same
@@ -136,14 +147,14 @@ async def main():
         print('   errors',g.er[:2]); R.append(('no software errors',not g.er)); print('PASS' if not g.er else 'FAIL','no software errors'); await g.context.close()
         c=await b.new_context(viewport=dict(width=390,height=844),device_scale_factor=1,has_touch=True,is_mobile=True,bypass_csp=True,service_workers='block'); await c.add_init_script(MAP); bad=[]
         for x in('https://www.okx.com/**','https://api.bybit.com/**','https://api.gold-api.com/**'): await c.route(x,rest)
-        for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings','words'):
+        for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','results','journal','risk','alerts','recorder','health','settings','words'):
             g=await c.new_page(); e=[]; g.on('pageerror',lambda x:e.append(str(x)[:160])); g.on('console',lambda m:e.append(m.text[:160]) if m.type=='error' and '404' not in m.text else None); await g.goto('http://localhost:8123/#'+h); await g.wait_for_timeout(2600); r=await g.evaluate("[ATLAS.fs,ATLAS.page,ATLAS.err||0,document.querySelector('#page').innerText.length]")
             if r[0]!='live' or r[1]!=h or r[2] or e or 'could not' in await g.inner_text('#toast') or h=='scores' and await g.locator('#sc1 [data-i]').count()<20: bad.append((h,r,e[:1]))
             await g.close()
-        R.append(('starting on any page',not bad)); print('PASS' if not bad else 'FAIL','starting directly on each of the 19 pages works',bad[:4]); await c.close()
+        R.append(('starting on any page',not bad)); print('PASS' if not bad else 'FAIL','starting directly on each of the 21 pages works',bad[:4]); await c.close()
         for sz,th in(((844,390),'dark'),((390,844),'light'),((375,667),'dark')):
             g=await ctx(*sz,theme=th); bad=[]
-            for h in('live','heat','ask:now','ask:scen','ask:line','ask:det','scores','alerts'):
+            for h in('live','heat','ask:now','ask:scen','ask:line','ask:det','scores','results','recorder','alerts'):
                 k,_,q=h.partition(':')
                 if q: await tab(g,q)
                 else: await go(g,k)
