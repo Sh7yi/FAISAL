@@ -12,8 +12,8 @@ Run on 27 December 2026 on the published code. Only tests that were executed are
 | `liq.test.mjs` | life of large orders, fate, book pressure, holes in the recording | 7 of 7 |
 | `phase3.test.mjs` | the nine answers, scenarios, timeline, expected range, alert filters and merging | 14 of 14 |
 | `recorder.test.mjs` | recording equals the exchange, key and origin checks, alerts, restart, damaged file, low disk space | 7 of 7 |
-| `story.test.mjs` | the story on the Live page and the names of the signals | 5 of 5 |
-| All `*.test.mjs` together | | 99 of 99 |
+| `story.test.mjs` | the story on the Live page and the names of the signals | 6 of 6 |
+| All `*.test.mjs` together | | 100 of 100 |
 | `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 19 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere | 24 of 24 |
 | `phone_test.py` | every page at iPhone size, workspaces, alerts, replay, paper trades, closed market, lost connection | 42 of 42 |
 | `passes.py` | passes as scalper, order-flow trader, mobile, design, data, security, speed, risk and quality tester; about 1,250 random taps | 49 of 49 |
