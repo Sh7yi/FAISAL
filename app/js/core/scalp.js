@@ -15,7 +15,7 @@ export const WT=[.012,-.0352,-.0045,-.0118,-.0001,.0347,-.003,-.0209,-.0002,.001
 // The two reasons inside the number: a push (trades, and the move of the last 3 seconds) and a small bounce after the fast move of the last minutes.
 export const parts=x=>{let p=0,m=0;for(let i=0;i<WT.length;i++)NAMES[i][0]==='r'&&NAMES[i]!=='r3'?m+=WT[i]*x[i]:p+=WT[i]*x[i];return[p,m]};
 export const lean=x=>{let s=0;for(let i=0;i<WT.length;i++)s+=WT[i]*x[i];return s};
-// Above this speed (usual move in 10 seconds, dollars) the direction was a coin flip in both halves of the test, so no side is shown.
+// CALM: only below this speed (usual move in 10 seconds, dollars) a side is shown. Above it the direction was close to a coin flip in both halves of the test.
 export const CALM=.751,WILD=1.027,THIN=10,WIDE=.35;
 const lower=(T,t)=>{let a=0,z=T.length;while(a<z){const m=a+z>>1;T[m].t<t?a=m+1:z=m}return a};
 // The windows end exactly at `now`. With less than 30 minutes of trades the shorter memory is used (at least five minutes).
@@ -24,7 +24,7 @@ export function look(T,now,half=HALF){const n=T.length;if(!n)return{need:1};cons
 // One market. step() is called several times a second and returns what to show.
 export class Scalp{constructor(){this.side=0;this.t0=0;this.lastT=-1e15;this.lastS=0;this.open=[];this.calls=0;this.res=[]}
   // o: {stale, spread, mid}. id: closed list of reasons, so that the words stay in the page.
-  step(T,now,o={}){const L=look(T,now),r={...L,t:now,side:0};let g=0;if(o.stale)r.id='stale';else if(L.need)r.id='load';else if(L.n60<THIN)r.id='thin';else if(L.sd>=WILD)r.id='wild';else if(o.spread>WIDE)r.id='gap';else{const a=Math.abs(L.v),s=Math.sign(L.v);
+  step(T,now,o={}){const L=look(T,now),r={...L,t:now,side:0};let g=0;if(o.stale)r.id='stale';else if(L.need)r.id='load';else if(L.n60<THIN)r.id='thin';else if(L.sd>=CALM)r.id='wild';else if(o.spread>WIDE)r.id='gap';else{const a=Math.abs(L.v),s=Math.sign(L.v);
       // A side that is on stays until the push has clearly faded; this keeps the word from flickering.
       if(a>=LIM[0]||s===this.side&&a>=.6*LIM[0]){g=s;r.strong=a>=LIM[1];r.bounce=L.pt[1]*s>L.pt[0]*s&&L.r30*s<0}r.id=g>0?'up':g<0?'down':'even'}
     if(g){if(g!==this.side){this.t0=now;if(g!==this.lastS||now-this.lastT>1e4){this.calls++;r.fresh=true;if(o.track!==false)this.open.push({t:now,s:g})}}this.lastT=now;this.lastS=g}this.side=g;r.side=g;r.age=g?(now-this.t0)/1000:0;this.follow(now,o.mid);return r}

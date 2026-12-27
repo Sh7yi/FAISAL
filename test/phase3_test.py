@@ -112,13 +112,13 @@ async def main():
             first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'LOOK FOR BUYS' in u and 'LOOK FOR SELLS' in d and 'Buyers push' in u and 'Sellers push' in d and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
         await t('which way now: first under the chart, up and down follow the trades',a)
         async def a():
-            await h.locator('.sc').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '56 of 100' in x and '51 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
+            await h.locator('.sc').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '58 of 100' in x and '52 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
         await t('which way now: the honest result opens with a tap',a)
         async def a():
             o=[]
             for k,v in dict(age=0,old=4,late=9).items(): o.append(await h.evaluate("a=>{const e=ATLAS.e;e._sc.step=()=>({id:'up',side:1,age:a,v:.1,sd:.3,nb:3,ns:1,mv:.1,n60:50});e._sr=null;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",v))
             for i in('even','wild','thin','gap','load','stale'): o.append(await h.evaluate("i=>{const e=ATLAS.e;e._sc.step=()=>({id:i,side:0,age:0,v:.01,sd:.3,nb:3,ns:1,mv:.1,n60:3});e._sw=0;ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.sc b').textContent}",i)); await h.wait_for_timeout(120)
-            print('  ',o); return o[0].endswith('LOOK FOR BUYS') and 'old' in o[1] and 'too late' in o[2] and o[3:]==['WAIT','TOO WILD','TOO QUIET','GAP TOO BIG','LOADING','NO LIVE DATA']
+            print('  ',o); return o[0].endswith('LOOK FOR BUYS') and 'old' in o[1] and 'too late' in o[2] and o[3:]==['WAIT','WAIT, too fast','TOO QUIET','GAP TOO BIG','LOADING','NO LIVE DATA']
         await t('which way now: every state has its own plain words',a)
         async def a():
             await h.evaluate("ATLAS.hold=true;ATLAS.gold={open:false,next:Date.now()+36e5,close:Date.now()-1e6};ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));0"); x=await h.inner_text('[data-mod=scalp]'); await h.locator('[data-r]').tap(); await h.wait_for_timeout(150); y=await h.inner_text('.scm'); print('  ',x.replace('\n',' | ')[:160]); return 'GOLD IS CLOSED' in x and 'LOOK' not in x and 'closed' in y

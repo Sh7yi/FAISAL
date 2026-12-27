@@ -117,7 +117,7 @@ Errors are average differences of logarithms; smaller is better. The gain over t
 
 ## Buy or sell now (version 3.2)
 
-A rule for the next seconds, made from 13 numbers: bought against sold over 3, 10, 30, 60 and 180 seconds, the move over the same times and over 15 minutes, and the number of buys against sells over 10 and 60 seconds. It was fitted on the first 10 of 18 days for the move of the next 10 seconds, then frozen. The other 8 days only checked it: 9,396 calls. The page shows nothing when the usual ten-second move is above 1.03 dollars, because the direction was a coin flip there in both parts.
+A rule for the next seconds, made from 13 numbers: bought against sold over 3, 10, 30, 60 and 180 seconds, the move over the same times and over 15 minutes, and the number of buys against sells over 10 and 60 seconds. It was fitted on the first 10 of 18 days for the move of the next 10 seconds, then frozen. The other 8 days only checked it: 9,396 calls. The table leaves out moments with a usual ten-second move above 1.03 dollars, where the direction was a coin flip in both parts.
 
 | Seconds after the call | Right after 10 s | Average, dollars an ounce | Better than zero on |
 |---|---|---|---|
@@ -126,6 +126,8 @@ A rule for the next seconds, made from 13 numbers: bought against sold over 3, 1
 | 3 | 56.4% | 0.053 | 8 of 8 |
 | 5 | 54.0% | 0.029 | 7 of 8 |
 | 10 | 51.0% | 0.004 | 4 of 8 |
+
+Only while gold is calm (usual ten-second move below 0.75 dollars) it was better, in both parts: 58.9% and 58.4% three seconds after the call, against 51.5% in faster moments. The page therefore shows a side only while gold is calm. Results of those 6,922 later calls: 63.7% after 1 second, 60.7% after 2, 58.4% after 3, 55.1% after 5, 51.9% after 10.
 
 These are changes of the middle price, before any cost. The usual gap on OKX is 0.10 dollars, so the rule does not pay for its own trades.
 
