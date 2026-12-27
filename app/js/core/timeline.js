@@ -13,5 +13,5 @@ export function build({ev=[],gaps=[],M=[],alerts=[],cal=[],from,to,name=''}){con
   for(const a of alerts)if(a.t>=from&&a.t<=to)o.push({t:a.t,p:a.p,kind:'price',title:'Alert: '+a.n,side:0,n:1,alert:true});
   for(const c of cal)if(c.t>=from&&c.t<=to)o.push({t:c.t,p:near(c.t),kind:'time',title:c.n,sub:'Scheduled release',side:0,n:1});
   // New high or low of the gold hours after at least half an hour without one.
-  let H=-1/0,L=1/0,th=0,tl=0;for(const m of M){if(m.h>H){if(H>-1/0&&m.t>=from&&m.t-th>=18e5)o.push({t:m.t+3e4,p:m.h,kind:'price',title:'New high of the loaded day',sub:'Above '+H.toFixed(2),side:1,n:1});H=m.h;th=m.t}if(m.l<L){if(L<1/0&&m.t>=from&&m.t-tl>=18e5)o.push({t:m.t+3e4,p:m.l,kind:'price',title:'New low of the loaded day',sub:'Below '+L.toFixed(2),side:-1,n:1});L=m.l;tl=m.t}}
+  let H=-1/0,L=1/0,th=0,tl=0;for(const m of M){if(m.h>H){if(H>-1/0&&m.t>=from&&m.t-th>=18e5)o.push({t:m.t+3e4,p:m.h,kind:'price',title:'New high of the loaded hours',sub:'Above '+H.toFixed(2),side:1,n:1});H=m.h;th=m.t}if(m.l<L){if(L<1/0&&m.t>=from&&m.t-tl>=18e5)o.push({t:m.t+3e4,p:m.l,kind:'price',title:'New low of the loaded hours',sub:'Below '+L.toFixed(2),side:-1,n:1});L=m.l;tl=m.t}}
   return o.sort((a,b)=>b.t-a.t||b.p-a.p)}

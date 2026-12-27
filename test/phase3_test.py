@@ -82,7 +82,7 @@ async def main():
         for x in('https://www.okx.com/**','https://api.bybit.com/**','https://api.gold-api.com/**'): await c.route(x,rest)
         for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings'):
             g=await c.new_page(); e=[]; g.on('pageerror',lambda x:e.append(str(x)[:160])); g.on('console',lambda m:e.append(m.text[:160]) if m.type=='error' and '404' not in m.text else None); await g.goto('http://localhost:8123/#'+h); await g.wait_for_timeout(2600); r=await g.evaluate("[ATLAS.fs,ATLAS.page,ATLAS.err||0,document.querySelector('#page').innerText.length]")
-            if r[0]!='live' or r[1]!=h or r[2] or e or 'could not' in await g.inner_text('#toast'): bad.append((h,r,e[:1]))
+            if r[0]!='live' or r[1]!=h or r[2] or e or 'could not' in await g.inner_text('#toast') or h=='scores' and await g.locator('#sc1 [data-i]').count()<20: bad.append((h,r,e[:1]))
             await g.close()
         R.append(('starting on any page',not bad)); print('PASS' if not bad else 'FAIL','starting directly on each of the 19 pages works',bad[:4]); await c.close()
         for sz,th in(((844,390),'dark'),((390,844),'light'),((375,667),'dark')):
