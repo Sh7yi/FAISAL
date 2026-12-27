@@ -49,6 +49,9 @@ async def main():
             await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Where the most size rested' in x and ('Withdrawn' in x or 'New in' in x)
         await t('changes view and the list of large orders work',a)
         async def a():
+            r=await g.evaluate("""(async()=>{const c=ATLAS.ch,e=ATLAS.e,H=e.heat.a,o=[];const go=()=>{const a=performance.now();c.hc=null;c.draw();o.push(Math.round(performance.now()-a))};c.v.right=null;go();const K=e.heat.a;e.heat.a=K.map(x=>({...x,t:x.t-72e5}));go();c.v.right=K[0].t-9e6;go();c.v.right=K[0].t-864e5;go();e.heat.a=[...K.slice(0,300).map(x=>({...x,t:x.t-72e5})),...K];c.v.right=null;c.v.mpp=30000;go();e.heat.a=K;c.reset();c.v.mpp=2000;go();return o})()"""); print('   ms',r); return max(r)<400
+        await t('old, missing and split recordings never freeze the heatmap',a)
+        async def a():
             r=await g.evaluate("""(()=>{const H=ATLAS.e.heat.a.slice(-900),q=ATLAS.e.liq;let bad=0,n=0;for(const s of q.segs){if(s.fate!=='open'||s.low||s.t0<H[0].t)continue;const c=H.at(-1),v=c.q[s.b-c.lo];n++;if(Math.sign(v)!==s.side||Math.abs(v)<.4*s.qm)bad++}return[n,bad]})()"""); print('  ',r); return r[0]>0 and r[1]==0
         await t('every order called "still shown" is really in the newest book',a)
         async def a():
