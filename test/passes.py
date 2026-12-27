@@ -37,7 +37,7 @@ async def main():
             await g.evaluate("location.reload()"); await g.wait_for_timeout(7000); z=await g.evaluate("(()=>{const T=ATLAS.e.trades.a;let u=0;for(let i=1;i<T.length;i++)if(T[i].t<T[i-1].t)u++;const k=T.map(x=>x.t+'|'+x.p+'|'+x.q.toFixed(3)+'|'+x.s);return[T.length,u,k.length-new Set(k).size,ATLAS.e.heat.length]})()"); rep('Mobile developer','reopening restores trades and heatmap in order',z[0]>100 and z[1]==0 and z[3]>5,z); rep('Mobile developer','no errors',not g.er,g.er[:1]); await g.context.close()
         if '5' in want:
             g=await ctx(); small=[]
-            for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','journal','risk','alerts','recorder','health','settings'):
+            for h in('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings'):
                 await go(g,h); s=await g.evaluate("[...document.querySelectorAll('button,select,input:not([type=checkbox]):not([hidden])')].filter(e=>e.offsetParent&&!e.closest('[hidden]')).map(e=>[e.getBoundingClientRect(),e]).filter(([r])=>r.width&&r.height&&(r.height<28||r.width<28)).map(([r,e])=>(e.textContent||e.id).trim().slice(0,14)+' '+Math.round(r.width)+'x'+Math.round(r.height))"); small+=[(h,x) for x in s]
             rep('UI/UX','no control smaller than 28 points',not small,small[:6])
             for th in('dark','light'):
@@ -86,11 +86,11 @@ async def main():
             rep('Risk specialist','size, loss and target equal an independent calculation in 4 cases',not bad,bad)
             x=await g.inner_text('#page'); rep('Risk specialist','says that a stop does not guarantee its price and leverage does not lower the risk','does not guarantee' in x and 'not the risk' in x)
             allt=''
-            for h in('live','ask','radar','lab','evlab','replay','alerts','risk','settings'): await go(g,h); allt+=await g.inner_text('#page')
+            for h in('live','ask','radar','lab','evlab','scores','replay','alerts','risk','settings'): await go(g,h); allt+=await g.inner_text('#page')
             w=re.findall(r'(?i)\b(buy now|sell now|strong buy|strong sell|guaranteed profit|sure profit|\d+% chance of (?:profit|winning))',allt); rep('Risk specialist','no buy or sell advice and no promise anywhere',not w,w[:3]); await g.context.close()
         if '10' in want:
             for sz in((390,844),(844,390)):
-                g=await ctx(*sz); import random; rnd=random.Random(7); n=0; T0=time.time(); pages=('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','journal','risk','alerts','recorder','health','settings')
+                g=await ctx(*sz); import random; rnd=random.Random(7); n=0; T0=time.time(); pages=('live','heat','foot','dom','ask','more','profile','radar','intel','replay','lab','evlab','scores','journal','risk','alerts','recorder','health','settings')
                 while time.time()-T0<75:
                     if rnd.random()<.12: await go(g,rnd.choice(pages))
                     await g.evaluate("""r=>{const E=[...document.querySelectorAll('button,select,input[type=checkbox],summary,[data-i],[data-px]')].filter(e=>e.offsetParent&&!e.disabled&&!/Delete recordings|Tap again/.test(e.textContent));const e=E[Math.floor(r*E.length)];if(!e)return;if(e.tagName==='SELECT'){e.selectedIndex=Math.floor(r*7919%1*e.options.length);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}else e.click()}""",rnd.random()); n+=1

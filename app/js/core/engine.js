@@ -1,8 +1,8 @@
-import {Book} from './book.js';import {addTrade,newBar,aggregate,fromTrades,profile} from './bars.js';import {Ring,BIN,binOf,px,quantile,pctRank,clamp,mean,sd} from './util.js';import {Detector} from './detect.js';
+import {Book} from './book.js';import {addTrade,newBar,aggregate,fromTrades,profile} from './bars.js';import {Ring,BIN,binOf,px,quantile,pctRank,clamp,mean,sd} from './util.js';import {Detector} from './detect.js';import {LiqMap,exeMap} from './liq.js';
 export const HN=400;                                     // heat column height: 400 bins of 10 cents, $40 around the price
 // One market's state. It is driven only by events and tick(now), so live and replay run the same code and replay cannot see the future.
 export class Engine{
-  constructor(venue,opt={}){this.venue=venue;this.opt=opt;this.book=new Book;this.trades=new Ring(opt.maxTrades||250000);this.mins=new Map;this.heat=new Ring(opt.maxHeat||10800);this.secs=new Ring(7200);this.gaps=[];this.info={};this.det=new Detector(this,opt);this.cbs={};this.lastSec=0;this.joined=0;this.big=opt.big||5;this.lag=[];this.skew=0;this.fresh();this.rev=0;this.marks={}}
+  constructor(venue,opt={}){this.venue=venue;this.opt=opt;this.book=new Book;this.trades=new Ring(opt.maxTrades||250000);this.mins=new Map;this.heat=new Ring(opt.maxHeat||10800);this.secs=new Ring(7200);this.gaps=[];this.info={};this.det=new Detector(this,opt);this.liq=opt.tradesOnly?null:new LiqMap;this.cbs={};this.lastSec=0;this.joined=0;this.big=opt.big||5;this.lag=[];this.skew=0;this.fresh();this.rev=0;this.marks={}}
   fresh(){this.cur={buy:0,sell:0,n:0,nb:0,ns:0,h:-Infinity,l:Infinity,mx:0,addB:0,addA:0,cutB:0,cutA:0,ofi:0,upd:0,exe:new Map}}
   on(e,f){(this.cbs[e]??=[]).push(f);return this} emit(e,x){for(const f of this.cbs[e]||[])f(x)}
   rx(E){const d=Date.now()-E;this.lag.push(d);if(this.lag.length>400)this.lag.splice(0,100);this.skew=Math.min(...this.lag.slice(-200));this.delay=d;this.lastEvent=E}
@@ -22,9 +22,11 @@ export class Engine{
     const lp=this.last?this.last.p:ok?px(B.mid):NaN,r={t,c:ok?px(B.mid):lp,h:c.h,l:c.l,buy:c.buy,sell:c.sell,n:c.n,nb:c.nb,ns:c.ns,mx:c.mx,addB:c.addB,addA:c.addA,cutB:c.cutB,cutA:c.cutA,ofi:c.ofi,upd:c.upd,ok};
     if(ok){const[b1,a1]=B.depth(100),[b5,a5]=B.depth(500);let nb=0,na=0;const T=B.top(10,1),U=B.top(10,-1);for(const x of T)nb+=x[1];for(const x of U)na+=x[1];r.sp=B.spread/100;r.obi=(nb-na)/(nb+na||1);r.b1=b1;r.a1=a1;r.b5=b5;r.a5=a5;r.imb1=(b1-a1)/(b1+a1||1);r.micro=B.micro/100;r.wm=wmid(T,U)}
     // Depth that vanished without a trade at that side is counted as cancelled. The split is an estimate: trades and book changes arrive on separate streams.
-    r.canB=Math.max(0,c.cutB-c.sell);r.canA=Math.max(0,c.cutA-c.buy);this.secs.push(r);this.det.second(r,col,c);this.fresh();if(col)this.emit('column',col);this.emit('second',r);const m=Math.floor(t/6e4)*6e4;if(Math.floor(s/6e4)*6e4!==m)this.emit('minute',m)}
+    r.canB=Math.max(0,c.cutB-c.sell);r.canA=Math.max(0,c.cutA-c.buy);this.secs.push(r);this.det.second(r,col,c);if(col&&this.liq)this.liq.feed(col,c.exe);this.fresh();if(col)this.emit('column',col);this.emit('second',r);const m=Math.floor(t/6e4)*6e4;if(Math.floor(s/6e4)*6e4!==m)this.emit('minute',m)}
   // Replay: a recorded column (10-cent bins) becomes the book again; the best prices are the recorded ones.
   fromCol(c){const B=this.book;B.reset();for(let i=0;i<c.q.length;i++){const v=c.q[i];if(!v)continue;const k=(c.lo+i)*BIN;if(v>0)B.b.set(Math.min(k+BIN-1,c.bb),v);else B.a.set(Math.max(k,c.ba),-v)}B.bb=c.bb;B.ba=c.ba;B.ready=true;B.t=c.t}
+  // After recorded columns were put in front: follow every large order again from the first column.
+  async reliq(){const H=this.heat.a,T=this.trades.a;if(!H.length)return;const L=new LiqMap,X=exeMap(T,H[0].t,1/0);let i=0;while(i<this.heat.a.length){const z=Math.min(i+600,this.heat.a.length);for(;i<z;i++)L.feed(this.heat.a[i],X.get(this.heat.a[i].t));await new Promise(r=>setTimeout(r))}this.liq=L;this.rev++}
   prune(days=3){const x=this.now-days*864e5;for(const k of this.mins.keys())if(k<x)this.mins.delete(k);this.sorted=null}
   // Finished history from the exchange (one-minute candles). Never overwrites a minute built completely from live trades.
   addKlines(K,venue){for(const k of K){const r=this.mins.get(k.t);if(r&&(r.full||r.src==='trades'&&r.loaded))continue;if(r&&r.live){if(k.v>=r.v-1e-6){r.o=k.o;r.h=Math.max(k.h,r.h);r.l=Math.min(k.l,r.l)}continue}this.mins.set(k.t,{...k,src:'kline',dlo:Math.min(0,2*k.b-k.v),dhi:Math.max(0,2*k.b-k.v),cells:null,full:true,mx:0,kv:venue})}this.sorted=null;this.rev++}

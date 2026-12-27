@@ -124,7 +124,7 @@ async def main():
             await go(g,'recorder'); await g.fill('#ru','localhost:1'); await g.locator('#rt').tap(); await g.wait_for_timeout(1500); x=await g.inner_text('#rs'); v=await g.evaluate("(async()=>{const b=await ATLAS.exportRecords(ATLAS.S.venue,0,Date.now());const u=new Uint8Array(await b.arrayBuffer());const r=await ATLAS.importRecords(u,ATLAS.S.venue);return[b.size,r.n,r.skip]})()"); print('  ',x,v); return 'does not answer' in x and v[0]>1000 and v[1]==0 and v[2]>0
         await t('recorder page: clear message without a recorder; own recording exports and is not doubled',a)
         async def a():
-            await go(g,'ask'); o=[]
+            await g.evaluate("ATLAS.S.nowTab='det'"); await go(g,'ask'); o=[]
             b0=await g.inner_text('#br')
             for q in await g.evaluate("[...document.querySelectorAll('[data-q]')].map(x=>x.dataset.q)"):
                 await g.fill('#aq',q) if await g.locator('#aq').count() else None; await g.evaluate("q=>[...document.querySelectorAll('[data-q]')].find(x=>x.dataset.q===q)?.click()",q); await g.wait_for_timeout(350); x=await g.inner_text('#page'); o.append('NaN' not in x and 'undefined' not in x)
@@ -135,7 +135,7 @@ async def main():
         await t('theme and currency settings work',a)
         async def a():
             bad=[]
-            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more','ask','evlab','recorder'):
+            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more','ask','evlab','scores','recorder'):
                 await go(g,h); x=await g.inner_text('#page')
                 for w in('NaN','undefined','Infinity','[object'): 
                     if w in x: bad.append((h,w))
@@ -181,7 +181,7 @@ async def main():
             q=await ctx(w,h)
             async def a():
                 bad=[]
-                for x in('live','heat','foot','dom','profile','radar','intel','replay','risk','alerts','health','settings','ask','evlab','recorder'):
+                for x in('live','heat','foot','dom','profile','radar','intel','replay','risk','alerts','health','settings','ask','evlab','scores','recorder'):
                     await go(q,x); o=await q.evaluate('[document.documentElement.scrollWidth-innerWidth,document.querySelector("#page").scrollWidth-document.querySelector("#page").clientWidth]')
                     if max(o)>1: bad.append((x,o))
                     if x in('live','risk'): await q.screenshot(path=f'/tmp/e2e/w{w}_{x}.png')
