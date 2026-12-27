@@ -2,7 +2,7 @@
 import sys,asyncio,json,time
 from playwright.async_api import async_playwright
 SHOT=[]; W,HH=(int(x) for x in ('390x844' ).split('x')); WAIT=8; V='okx'; TH='dark'
-MAP="""(()=>{const O=WebSocket;const m=u=>u.includes('ws.okx')?'ws://localhost:8123/okx':u.includes('bybit')?'ws://localhost:8123/byb':u.includes('hyperliquid')?'ws://localhost:8123/hl':u.includes('ws-fapi')?'ws://localhost:8123/bin-api':u.includes('/public/')?'ws://localhost:8123/bin-p':u.includes('/market/')?'ws://localhost:8123/bin-m':u;window.WebSocket=class extends O{constructor(u){super(m(u))}};if(!localStorage.getItem('atlas.S'))localStorage.setItem('atlas.S',JSON.stringify({venue:'%s',theme:'%s',back:30}))})()"""%(V,TH)
+MAP="""(()=>{const O=WebSocket;const m=u=>u.includes('ws.okx')?'ws://localhost:8123/okx':u.includes('bybit')?'ws://localhost:8123/byb':u.includes('hyperliquid')?'ws://localhost:8123/hl':u.includes('ws-fapi')?'ws://localhost:8123/bin-api':u.includes('/public/')?'ws://localhost:8123/bin-p':u.includes('/market/')?'ws://localhost:8123/bin-m':u;window.WebSocket=class extends O{constructor(u){super(m(u))}};if(!localStorage.getItem('atlas.S'))localStorage.setItem('atlas.S',JSON.stringify({venue:'%s',theme:'%s',back:30,weekend:(window.__wk||'show')}))})()"""%(V,TH)
 async def rest(route):
     u=route.request.url
     import urllib.parse as up,random
@@ -107,7 +107,7 @@ async def main():
         await t('theme and currency settings work',a)
         async def a():
             bad=[]
-            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more'):
+            for h in('live','heat','foot','dom','profile','radar','ask','intel','replay','lab','journal','risk','alerts','health','settings','more','ask'):
                 await go(g,h); x=await g.inner_text('#page')
                 for w in('NaN','undefined','Infinity','[object'): 
                     if w in x: bad.append((h,w))
@@ -124,6 +124,18 @@ async def main():
         async def a():
             await q.evaluate("(()=>{const O=WebSocket;window.WebSocket=class extends O{constructor(u){super('ws://localhost:1/x')}};ATLAS.connect('hyper')})()"); await q.wait_for_timeout(600); x=await q.inner_text('#last'); y=await q.inner_text('#page'); await q.wait_for_timeout(2500); z=await q.inner_text('#last'); return x=='–' and z=='–' and '% buyers' not in y
         await t('changing market never leaves the old market\'s numbers on screen',a); await q.context.close()
+        q=await ctx(extra=';')
+        async def a():
+            await q.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('atlas.S'));s.weekend='hide';localStorage.setItem('atlas.S',JSON.stringify(s))})()"); await q.reload(); await q.wait_for_timeout(8000)
+            o=await q.evaluate("ATLAS.gold.open"); x=await q.inner_text('#gold') if not o else ''; st=await q.evaluate("({hold:ATLAS.hold,fs:ATLAS.fs,last:ATLAS.e.last?.t,close:ATLAS.gold.close,mx:Math.max(...ATLAS.e.minutes().map(m=>m.t)),wk:ATLAS.e.minutes().filter(m=>!ATLAS.MK.isOpen(m.t)).length,msgs:ATLAS.feed.stats.msgs,tr:ATLAS.e.trades.a.filter(t=>t.t>=ATLAS.gold.close).length})")
+            if o: print('  gold is open now: closed mode not tested'); return st['fs']=='live'
+            p0=await q.inner_text('#last'); await q.wait_for_timeout(2500); p1=await q.inner_text('#last'); print('  ',x.replace(chr(10),' '),st,p0); bad=[]
+            for h in('live','heat','foot','dom','ask','radar','profile','intel','replay','lab','alerts','health'):
+                await go(q,h); y=await q.inner_text('#page')
+                if any(w in y for w in('NaN','undefined','Infinity','Collecting live')): bad.append(h)
+            print('  ',bad); ok=st['hold'] and p0==p1 and st['mx']<st['close'] and st['wk']==0 and st['msgs']==0 and st['tr']==0 and not bad
+            await q.locator('#gold button').tap(); await q.wait_for_timeout(5000); z=await q.inner_text('#gold'); return ok and 'Not real gold' in z and await q.evaluate("ATLAS.fs==='live'") and not q.er
+        await t('gold closed: price frozen at the close, no weekend data anywhere, one tap shows it',a); await q.context.close()
         for v in('binance','bybit','hyper'):
             q=await ctx(venue=v)
             async def a(): 
