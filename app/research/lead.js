@@ -1,0 +1,5 @@
+import {klines} from '../js/core/hist.js';import {table,score} from './long.js';import {PART} from './edge.js';
+// One more look at the only lead of the fifteen months: follow the 2 h or 4 h trend while London is busy (07 to 13 UTC), 15 minutes. Rules and direction fixed before. The sealed days are left out.
+const f=(x,d=2)=>Number.isFinite(x)?+x.toFixed(d):null;
+export async function run(out,say){const K=await klines('okx',Date.UTC(2026,8,24),Date.UTC(2026,11,19),'5m',(n,q)=>say(`${n} bars ${Math.round(100*q)}%`)),F=table(K).filter(r=>{const d=Math.floor(r.t/864e5);return r.t>=Date.UTC(2026,9,1)&&(PART.search(d)||PART.check(d))}),L=[`days ${new Set(F.map(r=>r.d)).size}`];
+  for(const[n,a]of[['2 h',3],['4 h',4]])for(const[h,m]of[[0,15],[1,30],[2,60]]){const R=F.filter(r=>r.ss===1&&r.hv&&Math.abs(r.x[a])>=.7),x=score(R.map(r=>[r.d,Math.sign(r.x[a])*r.y[h]/r.s])),y=score(R.map(r=>[r.d,Math.sign(r.x[a])*r.y[h]]));L.push(`follow ${n} London busy ${m}m NEW n${x.n} ${f(x.hit,1)}% t${f(x.t)} $${f(y.m)} d${x.win}/${x.days}`)}out.textContent=L.join('\n');out.hidden=false;say('done')}

@@ -16,6 +16,7 @@ $('s2').onclick=async()=>(await import('./scalp2.js')).run($('o'),say).catch(e=>
 $('s3').onclick=async()=>(await import('./scalp3.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('dr').onclick=async()=>(await import('./dir.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('lo').onclick=async()=>(await import('./long.js')).run($('o'),say).catch(e=>say('error '+e.message));
+$('le').onclick=async()=>(await import('./lead.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('sl').onclick=async()=>(await import('./slow.js')).run($('o'),say).catch(e=>say('error '+e.message));
 $('s4').onclick=async()=>(await import('./scalp4.js')).run($('o'),say).catch(e=>say('error '+e.message));
 const go=(id,f)=>{$(id).onclick=async()=>{say('starting');try{await f(await import('./learn.js'))}catch(e){say('error '+e.message)}}};go('ln',m=>m.run($('o'),say));go('la',m=>m.apply($('o'),say));
