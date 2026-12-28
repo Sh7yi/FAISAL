@@ -20,6 +20,16 @@ async def main():
             print('PASS' if R[-1][1] else 'FAIL',n,flush=True)
         g=await ctx()
         async def a():
+            q=await ctx(sim=False); await go(q,'live'); r=[]; J="(()=>{const c=ATLAS.ch,e=ATLAS.e,a=c.T(0),z=c.R;return[a,z,e.trades.a.filter(x=>x.t>=a&&x.t<z).length,c.vis.length,e.trades.a[0].t,ATLAS.oldS||'']})()"
+            await q.wait_for_function("ATLAS.e._first&&!ATLAS.loading",timeout=30000)
+            await q.evaluate("(()=>{window.SAY=[];let v='';Object.defineProperty(ATLAS,'oldS',{get:()=>v,set:x=>{v=x;SAY.push(x)}})})()")
+            for back in(50,75):
+                await q.evaluate("m=>{const c=ATLAS.ch;c.v.right=Date.now()-m*6e4;c.dirty=true}",back); await q.wait_for_timeout(600); r.append(back)
+                await q.wait_for_function("!ATLAS._old&&!ATLAS.loading&&(()=>{const c=ATLAS.ch;return ATLAS.e.trades.a.some(x=>x.t>=c.T(0)&&x.t<c.T(0)+6e4)})()",timeout=45000); await q.wait_for_timeout(900); r.append((await q.evaluate(J))[2:4])
+            await q.screenshot(path='/tmp/e2e/older.png'); n=await q.evaluate("ATLAS.e.trades.a.length"); d=await q.evaluate("(()=>{const T=ATLAS.e.trades.a;let bad=0;for(let i=1;i<T.length;i++)if(T[i].t<T[i-1].t)bad++;return[bad,new Set(T.map(x=>x.id)).size===T.length]})()")
+            print('  ',r,n,d,q.er[:2]); ok='Loading older trades…' in await q.evaluate('SAY') and r[1][0]>100 and r[1][1]>50 and r[3][0]>100 and r[3][1]>50 and d[0]==0 and d[1] and not q.er; await q.context.close(); return ok
+        await t('scrolling back loads older real trades by itself, in order and without doubles',a)
+        async def a():
             await tab(g,'now'); q=await g.locator('.qw').count(); x=await g.inner_text('#page'); await g.locator('[data-q=aggr]').tap(); await g.wait_for_timeout(500); y=await g.inner_text('#page'); print('  ',q,'questions'); return q==8 and 'Who is stronger, buyers or sellers?' in x and 'were bought in a hurry' in y and not any(z in y for z in('NaN','undefined','Infinity'))
         await t('command centre answers nine questions and opens the evidence',a)
         async def a():
