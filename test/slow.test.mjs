@@ -1,0 +1,7 @@
+import test from 'node:test';import A from 'node:assert/strict';import {Slow,look,orders} from '../app/js/core/slow.js';
+const T0=1.8e12,flow=(f,min=60)=>{const T=[];for(let s=0;s<min*60;s++)for(const x of f(s))T.push({t:T0+s*1000+(x.d||0),p:x.p??3600,q:x.q,s:x.s});return T};
+const small=s=>[{q:.2,s:s%2?1:-1}];
+test('trades of one moment and side count as one order',()=>{A.deepEqual(orders([{t:1,s:1,q:1,p:5},{t:1,s:1,q:2,p:6},{t:1,s:-1,q:1,p:6},{t:2,s:1,q:1,p:7}],0,4).map(x=>x.q),[3,1,1])});
+test('big buyers over minutes give BUYERS, slowly: it looks every 15 seconds and stays a minute',()=>{const T=flow(s=>s>2400&&s<2700&&s%20===0?[...small(s),{q:15,s:1,d:5}]:small(s)),L=new Slow,o=[];let was=0,looks=new Set;for(let s=1900;s<3500;s++){const r=L.step(T,T0+s*1000);looks.add(r.t);if((r.side||0)!==was){o.push([s,r.side]);was=r.side||0}}A.equal(o.length,2);A.equal(o[0][1],1);A.ok(o[0][0]>2400&&o[0][0]<2520);A.equal(o[1][1],0);A.ok(o[1][0]>=2700);A.ok(looks.size<115)});
+test('one burst against the direction does not flip it, and nothing after now is used',()=>{const f=s=>s>2400&&s%20===0?[...small(s),{q:15,s:1,d:5}]:s===2905?[{q:30,s:-1}]:small(s),T=flow(f),L=new Slow;let flips=0;for(let s=2000;s<3500;s++){const r=L.step(T,T0+s*1000);if(r.side<0)flips++}A.equal(flips,0);const n=T0+2600*1000;A.deepEqual(look(T,n),look(T.filter(x=>x.t<=n),n))});
+test('too little data says so',()=>{const T=flow(small,2);A.deepEqual(new Slow().step(T,T0+12e4),{ok:false,need:true})});
