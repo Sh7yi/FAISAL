@@ -32,3 +32,13 @@ export class Scalp{constructor(){this.side=0;this.t0=0;this.lastT=-1e15;this.las
   follow(now,mid){const K=[];for(const c of this.open){const a=(now-c.t)/1000;if(c.e===undefined){if(a>=3){if(a>4.6||!(mid>0))continue;c.e=mid;c.te=now}}else for(const h of[10,30])if(c[h]===undefined&&now-c.te>=h*1000){c[h]=now-c.te<h*1000+2600&&mid>0?c.s*(mid-c.e):null;if(c[h]!==null)this.res.push({h,x:c[h],t:c.t,s:c.s})}if(c[30]===undefined)K.push(c)}this.open=K}
   take(){const r=this.res;this.res=[];return r}}
 export const tally=(a,r)=>{const k=a[r.h]??=[0,0,0];r.x>.001?k[0]++:r.x<-.001&&k[1]++;k[2]=+(k[2]+r.x).toFixed(4);k[3]=(k[3]||0)+1;return a};
+// What the box shows. The calls themselves stay as fast as before; only the picture is calm enough to read:
+// a side stays for 20 seconds and shows its true age, and when both sides call within 10 seconds it says so instead of jumping.
+export const HOLD=20,TURN=1e4;
+export class Steady{constructor(){this.clear()}clear(){this.s=0;this.t0=0;this.ls=0;this.lt=-1e15;this.mix=0;this.pid='';this.pt=0;this.out=null;this.v=NaN;this.last=0}
+  step(r,now){if(now<this.last-1000)this.clear();const dt=Math.max(0,now-this.last);this.last=now;if(r.id==='stale'||r.id==='load'){this.clear();this.last=now;return r}
+    if(Number.isFinite(r.v))this.v=Number.isFinite(this.v)?this.v+(r.v-this.v)*(1-Math.exp(-dt/3000)):r.v;const w=o=>this.out={...r,v:this.v,...o};
+    if(r.side){if(this.ls&&r.side!==this.ls&&now-this.lt<TURN){this.mix=now+TURN;this.s=0}else if(now>=this.mix&&(r.side!==this.s||r.fresh)){this.s=r.side;this.t0=now-r.age*1000}this.ls=r.side;this.lt=now}
+    if(now<this.mix)return w({id:'mix',side:0});if(this.s){const a=(now-this.t0)/1000;if(a<HOLD||r.side===this.s)return w({id:this.s>0?'up':'down',side:this.s,age:a});this.s=0}
+    // The other words change only when they have been true for two seconds.
+    if(r.side)return w({});if(r.id!==this.pid){this.pid=r.id;this.pt=now}if(this.out&&this.oid&&r.id!==this.oid&&now-this.pt<2000)return w({id:this.oid,side:0});this.oid=r.id;return w({side:0})}}
