@@ -10,7 +10,7 @@ const HELP={
   ['Dashed lines','Prices that many people watch, for example the highest price of yesterday.'],
   ['Diamonds','Something unusual happened there. Tap one to read what.'],
   ['Trade now?','WAIT is the normal answer. It only says BUY or SELL when a rule has proved that it earns money after costs.'],
-  ['Who pushes?','Who was stronger in the last seconds, buyers or sellers. It stays for 20 seconds so that you can read it, and says how old it is. Only the first seconds are useful.'],
+  ['Last 3 minutes','Who was stronger, buyers or sellers. Big trades count most. It changes slowly, so that you can read it. It tells you what happened, not what comes next. Tap it to switch to Fast.'],
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Only big orders that are still waiting. Deleted ones disappear by themselves.',rows:[
