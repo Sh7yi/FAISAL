@@ -9,8 +9,9 @@ const HELP={
   ['Blue line','All those bars added up, like the score in a game. Going up: buyers are winning. Going down: sellers are winning.'],
   ['Dashed lines','Prices that many people watch, for example the highest price of yesterday.'],
   ['Diamonds','Something unusual happened there. Tap one to read what.'],
-  ['Trade now?','WAIT is the normal answer. It only says BUY or SELL when a rule has proved that it earns money after costs.'],
-  ['Last 3 minutes','Who was stronger, buyers or sellers. Big trades count most. It changes slowly, so that you can read it. It tells you what happened, not what comes next. Tap it to switch to Fast.'],
+  ['ONLY SELL or ONLY BUY','The side that most reasons of the last 30 minutes point to. If you trade, stay on this side. NO SIDE means: do not enter.'],
+  ['✓ and ✗','✓ is a reason for this side, ✗ is a reason against it, ! is a big order in the way.'],
+  ['The yellow line','How often this was right before. As long as it is close to 50 of 100, it is like a coin.'],
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Only big orders that are still waiting. Deleted ones disappear by themselves.',rows:[
