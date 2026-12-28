@@ -180,3 +180,7 @@ The two flow rules are almost the same rule. They stayed above zero, but t = 0.4
 
 ## What this does not show
 18 days of one market in one period are a small sample. A detector without an effect here could have one in another period, and the opposite. The test does not include fees above, slippage or your reaction time.
+
+## The slow answer (28 December 2026)
+The box on the Live page can judge the last three minutes instead of the last ten seconds: orders among the largest 3 in 100 of the last half hour count 60%, all trades 40%. It looks every 15 seconds and keeps a side for at least a minute. Rule fixed before the test, no settings were tried.
+Test on 18 days and 143 hours of real OKX trades (23 November to 18 December), acting ten seconds late, 1,688 answers: right 47, 48, 50 and 48 of 100 times after 1, 3, 5 and 10 minutes; average move -0.06, +0.04, +0.02 and -0.05 dollars before costs, no value of t above 1.3. The app therefore calls it a description of what happened, not a forecast.

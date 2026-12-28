@@ -131,6 +131,13 @@ async def main():
         # Which way now?
         push="""s=>{const e=ATLAS.e;for(let i=0;i<40;i++){e.vnow+=80;e.trade({t:e.vnow-1,p:+(e.last.p+(i%8==7?.1*s:0)).toFixed(1),q:1.5,s,id:'q'+Math.random()})}e._sr=null}"""
         h=await ctx(); await go(h,'live')
+        async def a():
+            big="""s=>{const e=ATLAS.e;for(let i=0;i<150;i++){e.vnow+=1000;e.trade({t:e.vnow-1,p:+(e.last.p+(i%15==7?.1*s:0)).toFixed(1),q:i%10==5?25:1.2,s:i%10==5?s:(i%2?1:-1),id:'b'+Math.random()})}e._sr=null}"""
+            f=lambda:h.evaluate("(()=>{ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('[data-mod=scalp]').innerText.replace(/\\n/g,' | ')})()")
+            await h.evaluate(big,1); await h.wait_for_timeout(400); u=await f(); side=await h.evaluate("ATLAS.e._sl.side"); await h.evaluate("ATLAS.e.vnow+=3000;0"); await h.evaluate(push,-1); v=await h.evaluate("ATLAS.slowNow().side"); await h.evaluate(big,-1); await h.evaluate(big,-1); await h.wait_for_timeout(400); d=await f()
+            await h.screenshot(path='/tmp/e2e/slow.png'); await h.locator('.le').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.locator('#pf').tap(); await h.wait_for_timeout(400); y=await f(); print('  ',u[:200],'/',v,'/',d[:200]); j=__import__('re').search(JARGON,u+d+x)
+            return 'Last 3 minutes' in u and 'BUYERS' in u and 'oz bought' in u and side==1 and v==1 and 'SELLERS' in d and '48 of 100' in x and 'Who pushes?' in y and not j and not any(q in u+d+x for q in('NaN','undefined','Infinity'))
+        await t('slow answer: big trades of three minutes, not flipped by one short push, honest, and fast on request',a)
         async def sc(): await h.wait_for_timeout(500); return (await h.inner_text('.le')).replace('\n',' | ')
         async def a():
             first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'BUYERS' in u and 'SELLERS' in d and 'They push' in u and 'They push' in d and 'WAIT' in x and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))

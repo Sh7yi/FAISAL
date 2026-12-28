@@ -18,8 +18,8 @@ Run on 28 December 2026 on the published code. Only tests that were executed are
 | `collect.test.mjs` | history: order, going on after a stop, no half hours, distance between requests | 4 of 4 |
 | `story.test.mjs` | the story on the Live page and the names of the signals | 6 of 6 |
 | `scalp.test.mjs` | the numbers behind “Buy or sell?”: equal to the research code, no look into the future, no side in wild, quiet or old markets, its own live score | 9 of 9 |
-| All `*.test.mjs` together | | 157 of 157 |
-| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 21 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere, “Buy or sell?” in every state, refresh | 36 of 36 |
+| All `*.test.mjs` together | | 161 of 161 |
+| `phase3_test.py` | the new pages by tapping, drawing tools, second chart, start on each of 21 pages, three screen sizes, both themes, an explanation on every page, no trader words anywhere, “Buy or sell?” in every state, refresh | 37 of 37 |
 | `phone_test.py` | every page at iPhone size, workspaces, alerts, replay, paper trades, closed market, lost connection | 42 of 42 |
 | `passes.py` | passes as scalper, order-flow trader, mobile, design, data, security, speed, risk and quality tester; about 1,240 random taps | 51 of 51 (*) |
 | `quant_pass.mjs` | event research on random prices: 680 events, 18 tests | no false claim |
