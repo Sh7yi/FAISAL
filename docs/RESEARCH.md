@@ -184,3 +184,8 @@ The two flow rules are almost the same rule. They stayed above zero, but t = 0.4
 ## The slow answer (28 December 2026)
 The box on the Live page can judge the last three minutes instead of the last ten seconds: orders among the largest 3 in 100 of the last half hour count 60%, all trades 40%. It looks every 15 seconds and keeps a side for at least a minute. Rule fixed before the test, no settings were tried.
 Test on 18 days and 143 hours of real OKX trades (23 November to 18 December), acting ten seconds late, 1,688 answers: right 47, 48, 50 and 48 of 100 times after 1, 3, 5 and 10 minutes; average move -0.06, +0.04, +0.02 and -0.05 dollars before costs, no value of t above 1.3. The app therefore calls it a description of what happened, not a forecast.
+
+## One direction from 30 minutes (28 December 2026)
+Five questions about the last 30 minutes (big trades, all trades, price change, price against its average, last hour). Four of five on one side and none against: ONLY BUY or ONLY SELL. It looks once a minute and stays for ten minutes unless three turn against it. Rule fixed before the test; no settings were tried; the sealed days stayed closed.
+Test on 37 days, 258 hours, acting 30 seconds late. A side was shown 38% of the time. Looking every five minutes while a side is shown (1,153 looks): right 49, 50, 49, 49 and 54 of 100 times after 5, 10, 15, 30 and 60 minutes; average +0.18 dollars after 15 minutes before costs (t 0.6, days as units), positive on 15 of 37 days. At the first moment of a side (376 times): 45, 49, 47, 44 and 49 of 100. Buying 43, selling 53 of 100 after 15 minutes; too few days to tell from luck, and not used.
+Conclusion: no proof that it earns money. The box in the app therefore carries the number itself.
