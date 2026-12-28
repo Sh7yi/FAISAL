@@ -10,7 +10,7 @@ const HELP={
   ['Dashed lines','Prices that many people watch, for example the highest price of yesterday.'],
   ['Diamonds','Something unusual happened there. Tap one to read what.'],
   ['ONLY SELL or ONLY BUY','The side that most reasons of the last 30 minutes point to. If you trade, stay on this side. NO SIDE means: do not enter.'],
-  ['✓ and ✗','✓ is a reason for this side, ✗ is a reason against it, ! is a big order in the way.'],
+  ['✓ and ✗','✓ is a reason for this side, ✗ is a reason against it, ! is a big order in the way. Reasons that do not count are not shown.'],
   ['The yellow line','How often this was right before. As long as it is close to 50 of 100, it is like a coin.'],
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
