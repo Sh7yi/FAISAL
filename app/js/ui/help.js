@@ -13,14 +13,15 @@ const HELP={
   ['Who pushes?','Who was stronger in the last seconds, buyers or sellers. It says how old that is, because it is only useful for a few seconds.'],
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
- heat:{line:'Bright stripes are big orders waiting. Dark means almost nobody is waiting there.',rows:[
-  ['From left to right','Time. The right side is now.'],['From bottom to top','Price. Higher is more expensive.'],
-  ['Bright stripe','A lot of gold is waiting to be bought or sold at that price. The price often slows down there.'],
-  ['The stripe stops','The order was used up by trades, or its owner took it away.'],
-  ['Bubbles','Real trades. Green: bought. Red: sold.'],
-  ['Bars at the bottom','Who is waiting near the price. Green: more people want to buy. Red: more want to sell.'],
-  ['The line below the chart','How many big orders came and went. Tap it for the list.']],
-  tip:'A waiting order is not a promise. Many big orders disappear before the price gets there.'},
+ heat:{line:'Only big orders that are still waiting. Deleted ones disappear by themselves.',rows:[
+  ['Red line above the price','Somebody wants to sell a lot of gold there. The price often slows down or turns around there.'],
+  ['Green line below the price','Somebody wants to buy a lot of gold there. The price often stops falling there for a moment.'],
+  ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. An order that has waited long is more serious than a new one.'],
+  ['The line is gone','The order was used up, or its owner took it away. You do not need it any more.'],
+  ['Dotted part','The app was closed then. The same order was there before and after, so it is most likely still the same one.'],
+  ['From left to right','Time. The right side is now. The white line is the price.'],
+  ['Show all','Shows every waiting order, also the small and the deleted ones.']],
+  tip:'A waiting order is not a promise. The owner can take it away at any moment, also just before the price gets there.'},
  foot:{line:'Each box: how much was sold (left) and bought (right) at that price.',rows:[
   ['One column','One minute, or the time you choose at the top left.'],['One box','One price. The left number was sold, the right number was bought, in ounces.'],
   ['Bold red or green number','That side was at least three times stronger there.'],['Darker blue box','More gold was traded there.'],['Gold frame','The price with the most trading in that column.'],

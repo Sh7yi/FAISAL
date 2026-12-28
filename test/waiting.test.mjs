@@ -1,0 +1,10 @@
+import test from 'node:test';import A from 'node:assert/strict';import {LiqMap} from '../app/js/core/liq.js';
+const lo=36000,N=100,T0=Date.UTC(2026,11,28,5);const col=(i,big)=>{const q=new Float32Array(N);for(let k=0;k<N;k++)q[k]=(k<50?1:-1)*(1+(k%5)*.2);for(const[k,v]of Object.entries(big))q[k]=v;return{t:T0+i*1000,lo,q,bb:360495,ba:360505}};
+test('only big orders that are still there are shown; a deleted or used one is gone, also when looking back later',()=>{const L=new LiqMap;for(let i=0;i<60;i++)L.feed(col(i,{20:80,...(i<40?{30:90}:{}),70:-70,...(i>=54?{80:-95}:{})}),new Map);
+  const W=L.waiting(L.last,{p:3605});A.deepEqual(W.map(x=>[x.s.b-lo,x.s.side,Math.round(x.w)]),[[20,1,80],[70,-1,70]]);A.ok(W.every(x=>x.age>=1e4));
+  A.ok(L.segs.some(s=>s.b-lo===30&&s.fate==='gone'));A.ok(L.segs.some(s=>s.b-lo===80&&s.fate==='open'));
+  A.deepEqual(L.waiting(T0+3e4,{p:3605}).map(x=>x.s.b-lo).sort(),[20,30,70]);A.equal(L.waiting(L.last,{p:3700}).length,0)});
+test('an order that shrinks right now is left out at once, and each side keeps only its most important ones',()=>{const L=new LiqMap;for(let i=0;i<30;i++)L.feed(col(i,{10:60,20:i<28?80:5}),new Map);A.deepEqual(L.waiting(L.last,{p:3605}).map(x=>x.s.b-lo),[10]);const M=new LiqMap;for(let i=0;i<30;i++)M.feed(col(i,{4:50,40:99}),new Map);A.deepEqual(M.waiting(M.last,{p:3605,n:1}).map(x=>x.s.b-lo),[40])});
+test('after the app was asleep the same order goes on, with the unseen time marked; not if the price traded through it',()=>{const L=new LiqMap;for(let i=0;i<30;i++)L.feed(col(i,{20:80,30:90,70:-70}),new Map);for(let i=150;i<153;i++)L.feed(col(i,{20:85,30:20,70:-72}),new Map);
+  const f=through=>L.waiting(L.last,{p:3605,through}).map(x=>[x.s.b-lo,x.age/1000,x.holes.map(h=>h.map(t=>(t-T0)/1000))]);A.deepEqual(f(()=>false),[[20,152,[[30,150]]],[70,152,[[30,150]]]]);A.deepEqual(f(()=>true),[]);A.deepEqual(f(s=>s.side>0).map(x=>x[0]),[70]);
+  for(let i=300;i<303;i++)L.feed(col(i,{20:85}),new Map);A.deepEqual(f(()=>false),[[20,302,[[30,150],[153,300]]]]);A.deepEqual(f((s,a)=>a<T0+1e5).length,1)});

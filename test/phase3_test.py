@@ -20,6 +20,15 @@ async def main():
             print('PASS' if R[-1][1] else 'FAIL',n,flush=True)
         g=await ctx()
         async def a():
+            q=await ctx(sim=False); await go(q,'heat'); await q.wait_for_function("ATLAS.e._first&&!ATLAS.loading",timeout=30000); await q.wait_for_timeout(22000)
+            import urllib.request; urllib.request.urlopen('http://localhost:8123/fault?refuse=14000&kill=1').read(); await q.wait_for_timeout(8000)
+            await q.wait_for_function("ATLAS.fs==='live'",timeout=40000); await q.wait_for_timeout(9000); await q.evaluate("ATLAS.ch.v.mpp=300;ATLAS.ch.dirty=true"); await q.wait_for_timeout(900); await q.screenshot(path='/tmp/e2e/away.png')
+            F="(()=>{const e=ATLAS.e,g=e.gaps.filter(x=>x.why==='connection').at(-1),c=ATLAS.ch,W=c.wait(e.now);return{ms:g.to-g.from,ok:!!g.ok,full:!!g.full,holes:W.filter(x=>x.holes.length).length,n:W.length,seen:e.heat.a.filter(x=>x.t>=g.from&&x.t<g.to).length,tr:e.trades.a.filter(x=>x.t>=g.from&&x.t<g.to).length}})()"
+            x=await q.evaluate(F)
+            y=await q.evaluate("""(async()=>{const PK=await import('/js/core/pack.js'),DB=ATLAS.DB,e=ATLAS.e,g=e.gaps.filter(x=>x.why==='connection').at(-1),H=e.heat.a,o=H.filter(x=>x.t<g.from).at(-1),R=[],M=new Map;for(let t=Math.floor(o.t/1000)*1000+1000;t<g.to;t+=1000){const m=Math.floor(t/6e4)*6e4;(M.get(m)||M.set(m,[]).get(m)).push({...o,t})}for(const[m,C]of M)R.push(PK.record('heat',m,await PK.gzip(PK.encode('heat',DB.packHeat(C)))));const blob=new Blob(R);localStorage.setItem('atlas.rec',JSON.stringify({url:'http://localhost:9999',key:'k'.repeat(24)}));const f=window.fetch;window.fetch=(u,x)=>String(u).startsWith('http://localhost:9999/v1/data')?Promise.resolve(new Response(blob)):f(u,x);const n=await ATLAS.fillOrders();await new Promise(r=>setTimeout(r,1500));return n})()""")
+            z=await q.evaluate(F); d=await q.evaluate("(()=>{const H=ATLAS.e.heat.a;return H.every((x,i)=>!i||x.t>H[i-1].t)})()"); await q.screenshot(path='/tmp/e2e/away2.png'); print('  ',x,y,z,d,q.er[:2],await q.evaluate("[ATLAS.errs,ATLAS.foErr]")); ok=x['ms']>5000 and x['ok'] and x['tr']>0 and x['n']>0 and y>5 and z['full'] and z['seen']>=.9*z['ms']/1000 and z['n']>0 and d and not q.er; await q.context.close(); return ok
+        await t('time away: price and big orders go on, and missing orders come from the recorder',a)
+        async def a():
             q=await ctx(sim=False); await go(q,'live'); r=[]; J="(()=>{const c=ATLAS.ch,e=ATLAS.e,a=c.T(0),z=c.R;return[a,z,e.trades.a.filter(x=>x.t>=a&&x.t<z).length,c.vis.length,e.trades.a[0].t,ATLAS.oldS||'']})()"
             await q.wait_for_function("ATLAS.e._first&&!ATLAS.loading",timeout=30000)
             await q.evaluate("(()=>{window.SAY=[];let v='';Object.defineProperty(ATLAS,'oldS',{get:()=>v,set:x=>{v=x;SAY.push(x)}})})()")
@@ -56,8 +65,13 @@ async def main():
             await go(g,'heat'); await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); q=await g.evaluate("(()=>{const c=ATLAS.ch,b=c.cv.getBoundingClientRect(),z=c.lqp.filter(v=>v.y>20&&v.y<c.ph-20&&Math.min(v.x1,c.pw)-Math.max(v.x0,0)>50);for(const v of z){const x=(Math.max(v.x0,0)+Math.min(v.x1,c.pw))/2;if([...c.evp,...c.bub].every(e=>Math.hypot(e.x-x,e.y-v.y)>30))return[b.left+x,b.top+v.y,v.s.p,c.lqp.length]}return null})()"); print('  ',q); await g.touchscreen.tap(q[0],q[1]); await g.wait_for_timeout(700); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'order at' in x and 'Was waiting for' in x and 'NaN' not in x and 'undefined' not in x
         await t('a large order on the heatmap opens its life story',a)
         async def a():
-            await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Prices where most orders waited' in x and ('Taken away' in x or 'New in' in x)
+            await g.locator('#lqs [data-l=one]').tap(); await g.wait_for_timeout(500); await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Prices where most orders waited' in x and ('Taken away' in x or 'New in' in x)
         await t('changes view and the list of large orders work',a)
+        async def a():
+            f=lambda:g.evaluate("(()=>{const c=ATLAS.ch;c.draw();return[c.lqp.map(v=>v.s.fate),c.only(),document.querySelector('#lqs').innerText]})()")
+            await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); x=await f(); await g.locator('#lqs [data-l=one]').tap(); await g.wait_for_timeout(700); await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); y=await f(); print('  ',len(x[0]),set(x[0]),x[1],len(y[0]),set(y[0]),y[1:])
+            return x[1] is False and len(set(x[0]))>1 and y[1] is True and len(y[0])>0 and set(y[0])=={'open'} and 'Next big sell' in y[2] and 'Next big buy' in y[2]
+        await t('the heatmap shows only big orders that still wait, and everything on request',a)
         async def a():
             r=await g.evaluate("""(async()=>{const c=ATLAS.ch,e=ATLAS.e,H=e.heat.a,o=[];const go=()=>{const a=performance.now();c.hc=null;c.draw();o.push(Math.round(performance.now()-a))};c.v.right=null;go();const K=e.heat.a;e.heat.a=K.map(x=>({...x,t:x.t-72e5}));go();c.v.right=K[0].t-9e6;go();c.v.right=K[0].t-864e5;go();e.heat.a=[...K.slice(0,300).map(x=>({...x,t:x.t-72e5})),...K];c.v.right=null;c.v.mpp=30000;go();e.heat.a=K;c.reset();c.v.mpp=2000;go();return o})()"""); print('   ms',r); return max(r)<400
         await t('old, missing and split recordings never freeze the heatmap',a)
