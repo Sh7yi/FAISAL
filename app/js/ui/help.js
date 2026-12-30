@@ -1,6 +1,15 @@
 // Plain explanations: one line on top of every page, a longer one behind it, and a list of words. Written for someone who has never traded.
 // line: always visible. rows: [what you see, what it means]. tip: what to keep in mind.
 const HELP={
+ desk:{line:'Choose a time above the charts. Tap here for the formulas and colors.',rows:[
+  ['Trend','Rising means the last close is above the 9-bar average and that average is above the 21-bar average. Falling is the opposite. Mixed means they disagree. Each average gives more weight to recent bars. The ribbon adds 50, 100 and 200 bars.'],
+  ['Bands and bricks','Bands use the 20-bar mean plus or minus two standard deviations. Supertrend uses a 10-bar range and a multiplier of three. Renko draws a brick when a close moves by the chosen step. A turn needs two steps. These are synthetic prices.'],
+  ['Supply and demand','Red and green zones show the nearest wick of a high or low confirmed by three bars on each side. A close through its far edge removes the zone. These are price patterns, not orders.'],
+  ['Sessions','The UTC day or the most recent weekday session sets the volume profile and average. VWAP weights each minute’s typical price by volume. The middle 70% zone grows from the busiest price. Relative volume compares the last bar to the 20 before it.'],
+  ['Orders and trades','Bids and asks are waiting orders. The running total adds the difference between buyer-initiated and seller-initiated volume. It stops at a gap. Heavy trading without much price movement may indicate absorption.'],
+  ['Breaks and returns','A close beyond the previous 20 bars marks a breakout. A close back through the level within three bars marks failure. A wick outside one edge with a close back inside marks a sweep. These do not prove that stops were triggered.'],
+  ['Followed','For each arrow, compare that close with the close after the chosen number of bars. Count only complete intervals. Flat prices do not count as following. The average is in quote currency per ounce.']
+ ],tip:'Counts describe loaded history. Intervals can overlap, costs are excluded and the same indicators can respond to the same price change. No orders are placed.'},
  live:{line:'Every bubble is a real trade. Green: somebody bought. Red: somebody sold.',rows:[
   ['The big number on top','What one ounce of gold costs right now, in dollars. An ounce is about 31 grams.'],
   ['Bubbles','Gold that changed hands. A bigger bubble is more gold. Green: the buyer was in a hurry. Red: the seller was in a hurry.'],
@@ -64,7 +73,7 @@ const strip=k=>`<button class="hp" data-help="${k}"><span>${HELP[k].line}</span>
 app.helpSheet=k=>{const h=HELP[k];if(!h)return;app.sheet(`<h1>How to read this page</h1><p>${h.line}</p>${h.rows.length?`<dl class="hl">${h.rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`:''}<p class="note">${h.tip}</p><div class="row"><button class="btn p" id="hk">Got it</button><button class="btn" id="hw">Word list</button></div>`,s=>{$('#hk',s).onclick=()=>app.close();$('#hw',s).onclick=()=>{app.close();app.go('words')}})};
 // Puts the line on a page. Chart pages get it above the chart, the live page under it, all others under the title.
 app.helpIn=k=>{if(!HELP[k])return;const p=$('#page');if(!p||app.foc||app.rp||$('.hp',p))return;const h=strip(k);
-  if(k==='live'){const f=$('.mods>[data-mod=scalp]:first-child',p);f?f.insertAdjacentHTML('afterend',h):$('.mods',p)?.insertAdjacentHTML('afterbegin',h)}
+  if(k==='desk')$('.ds-title',p).insertAdjacentHTML('afterend',h);else if(k==='live'){const f=$('.mods>[data-mod=scalp]:first-child',p);f?f.insertAdjacentHTML('afterend',h):$('.mods',p)?.insertAdjacentHTML('afterbegin',h)}
   else if(k==='heat'||k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - ${k==='heat'?50:52}px - ${$('.hp',p).offsetHeight}px)`}
   else if(k==='dom')p.insertAdjacentHTML('afterbegin',h);else if(k==='profile')$('#pi',p)?.insertAdjacentHTML('beforebegin',h);
   else if(k.startsWith('ask:'))$('#nt',p)?.insertAdjacentHTML('afterend',h);

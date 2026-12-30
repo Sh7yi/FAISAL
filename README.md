@@ -38,3 +38,12 @@ COMEX and spot gold trade from Sunday 18:00 to Friday 17:00 New York time with a
 
 ## Words
 Everything the app shows is written for someone who has never traded: short sentences, no trader words. The rules are kept by a test (`test/phase3_test.py`, "every page explains itself, and no trader words are left"). Explanations of the pages and the word list are in `app/js/ui/help.js`, the story on the Live page in `app/js/core/story.js`, the names of the signals in `app/js/core/detect.js`.
+
+## Six screens
+Open [Six screens](https://sh7yi.github.io/FAISAL/#desk) from More or tap the grid beside the interval on the chart. The desk has its own saved controls. It leaves your Live layout unchanged. To add the five EMA lines to the regular chart, select **Helper lines → Five moving averages** or use the **Trend ribbon** layout.
+
+- The four timeframes use completed bars. An interval missing one of its minutes is excluded unless a complete hourly candle covers it. Renko bricks start at the first loaded close and reverse after two steps. The starting point can move when history changes.
+- A breakout closes beyond the previous 20 bars. A failed break closes back through the first boundary within three bars. A sweep crosses a single extreme and closes inside. Confirmed swing wicks define candidate supply and demand zones.
+- The history panel measures signed price changes over the selected number of bars. It excludes missing and unfinished outcomes. Samples can overlap. Counts are descriptive, with no fills or costs simulated.
+- The selected session controls the profile and VWAP. The order book comes only from the active venue. The running trade difference requires consecutive minutes with known sides. A delayed or crossed book is hidden.
+- Run the desk tests with `node --test test/desk.test.mjs`. The full suite needs the `ws` module for the simulated exchange.
