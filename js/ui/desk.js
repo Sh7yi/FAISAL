@@ -1,4 +1,6 @@
 import {frames,periods,MIN,HOUR,closedBars,direction,studies,bricks,marks,outcomes,zones,keyLevels,sessionStudy,deltaTail,depth} from '../core/desk.js';
+import {Plan,evidence,flowTypes} from '../core/plan.js';
+import {isOpen} from '../core/market.js';
 import {VENUES} from '../core/feeds.js';
 
 const ok=Number.isFinite, last=a=>a.at(-1), num=(x,d=2)=>ok(x)?x.toFixed(d):'—';
@@ -139,10 +141,9 @@ function volume(m,o){
     note('Volume bars follow the selected timeframe. VWAP and the price profile follow the session.');
 }
 
-const eventsOfInterest=new Set(['absorbBuy','absorbSell','sweepUp','sweepDn','stop','accept','reject']);
 function flow(app,m,e,stale){
   const d=m.delta,book=depth(e.book,e.now,stale);
-  const recent=e.det.ev.filter(x=>x.t<=e.now&&eventsOfInterest.has(x.type)).slice(-3).reverse();
+  const recent=e.det.ev.filter(x=>x.t<=e.now&&flowTypes.has(x.type)).slice(-3).reverse();
   const depthView=book?`<div class="ds-depth"><b class="up">${num(book.bid)}</b><span>Spread ${num(book.ask-book.bid)}</span><b class="dn">${num(book.ask)}</b></div>
     <div class="ds-track"><i style="width:${100*book.buy/(book.buy+book.sell||1)}%"></i></div>
     <div class="ds-depth"><span>${num(book.buy,1)} oz bids</span><span>${num(book.sell,1)} oz asks</span></div>`:
@@ -183,6 +184,42 @@ function build(app,o,e){
     dir:series.map((a,i)=>a.length&&now-last(a).t>=2*frames[i]?'Old':direction(a)),
     events:marks(B,o.tf),zones:zones(B,o.tf),session:sessionStudy(M,now,o.session)};
 }
+const planShell=`<div class="pl-card" aria-label="Combined signal">
+  <div class="pl-face"></div>
+  <details><summary>How the six screens voted</summary><div class="pl-why"></div></details>
+</div>`;
+
+function renderPlan(el,p,o,app,e){
+  const card=el.querySelector('.pl-card');
+  if(!card)return;
+  const {action,side,reason,entry,sl,tp,rows}=p;
+  const v=VENUES[e.venue],color=side>0?'up':side<0?'dn':'gold';
+  const price=(label,value,c)=>`<div><span>${label}</span><b style="color:var(--${side?c:'dim'})">${num(value)}</b></div>`;
+  const time=side?`Set ${app.tm(p.at,1)} · expires ${app.tm(p.expires)}`:'No active setup';
+  const face=`<div class="pl-head">
+      <strong role="status">${action}</strong>
+      <div><b>${tfName(o.tf)} · ${v.name} · ${v.inst}</b><span>${time}</span></div>
+    </div>
+    <div class="pl-prices">${price('Entry',entry,'ink')}${price('SL · Stop loss',sl,'dn')}${price('TP · Take profit',tp,'up')}</div>
+    <div class="pl-text"><b>${reason}</b><span>Paper only · Unproven · Broker prices may differ</span></div>`;
+  const put=(selector,html)=>{
+    const node=card.querySelector(selector);
+    if(node._last!==html){node._last=html;node.innerHTML=html}
+  };
+  if(card.dataset.tone!==color){card.dataset.tone=color;card.style.setProperty('--accent',paint(color))}
+  put('.pl-face',face);
+  const summary=card.querySelector('summary');
+  const label=rows.length?'How the six screens voted':'How the signal works';
+  if(summary.textContent!==label)summary.textContent=label;
+  if(!card.querySelector('details').open){put('.pl-why','');return}
+  const grid=rows.map(r=>`<div><b>${r.name}</b><strong class="${r.side>0?'up':r.side<0?'dn':''}">${r.side>0?'↑ Up':r.side<0?'↓ Down':'Neutral'}</strong><span>${r.note}</span></div>`).join('');
+  put('.pl-why',`<div class="pl-votes">${grid}</div>
+    <p>At least four groups must agree, including trend, momentum and order flow. An opposing group means WAIT. Votes measure agreement, not win probability.</p>
+    <p>The desk uses ${tfName(o.tf)} closed bars, ${labels[o.session]} volume and ${num(o.brick)} bricks. Available studies count even when hidden. Breaks use the last three bars. Historical returns stay separate.</p>
+    <p>Entry uses the first qualifying ask for BUY or bid for SELL. SL goes beyond the last three bars, at least 1.25 times the average true range (ATR). TP aims for twice the risk. A nearby level can reduce it to 1.5× or cancel the setup.</p>
+    <p>Prices stay fixed until the next bar at most. Disagreement hides them. If updates pause for over six seconds, the exit price is seen, or the current price moves over 35% of the initial risk from entry, the setup expires. Times use ${app.tzn()}. No orders, fills or costs are simulated.</p>`);
+}
+
 export function deskPage(app){
   const {$}=app, o={...defaults};
   for(const k of Object.keys(options)){
@@ -190,15 +227,30 @@ export function deskPage(app){
     if(options[k].includes(v))o[k]=v;
   }
   let root,cache,engine,rev,at=0,flowAt=0;
+  const plan=new Plan();
+  // Both views use the desk settings, even if the Live chart uses second bars.
+  function sync(el,e,force=false){
+    const now=e.now,clock=performance.now();
+    const state=[Math.floor(now/MIN),e.mins.size,app.klRev,app.loading,!!app.rp,o.tf,o.session,o.brick].join('|');
+    const stale=!app.rp&&(app.stale()||app.old?.()||app.hold||e.delay-e.skew>6000);
+    const changed=force||engine!==e||state!==rev||clock-at>=12000;
+    if(changed){
+      at=clock;engine=e;rev=state;cache=build(app,o,e);
+      cache.votes=evidence(cache,o);
+    }
+    const open=!app.hold&&!!app.gold?.open&&isOpen(now);
+    const book=depth(e.book,now,stale);
+    const current=plan.read(cache,cache.votes,{engine:e,settings:[e.venue,o.session,o.brick,!!app.rp].join('|'),
+      now,tf:o.tf,open,replay:!!app.rp,stale,book,events:e.det.ev,trade:e.last});
+    renderPlan(el,current,o,app,e);
+    return {changed,stale,now,clock};
+  }
   const render=(id,html)=>{const el=$('#ds-'+id+' .ds-body',root);if(el.innerHTML!==html)el.innerHTML=html};
   function up(force=false){
     const e=app.view();
     if(!root?.isConnected||!e)return;
-    const now=e.now,clock=performance.now();
-    const state=[Math.floor(now/MIN),e.mins.size,app.klRev,app.loading,!!app.rp].join('|');
-    const stale=!app.rp&&(app.stale()||app.old?.()||app.hold);
-    if(force||engine!==e||state!==rev||clock-at>=12000){
-      at=clock;engine=e;rev=state;cache=build(app,o,e);
+    const {changed,stale,now,clock}=sync(root,e,force);
+    if(changed){
       root.querySelectorAll('[data-opt="tf"]').forEach((b,i)=>{
         const d=cache.dir[i]; b.innerHTML=`<b>${tfName(frames[i])}</b><span class="${d==='Rising'?'up':d==='Falling'?'dn':''}">${d}</span>`;
       });
@@ -225,6 +277,7 @@ export function deskPage(app){
       p.innerHTML=`<div class="wrap desk"><div class="ds-title"><h1>Six screens</h1>${jump('live','Live chart')}</div>
        <div id="ds-status"></div><div id="ds-warning" hidden></div>
        <div class="ds-frames" aria-label="Bar length">${frames.map((t,i)=>`<button data-opt="tf" data-idx="${i}" aria-pressed="${o.tf===t}">${tfName(t)}</button>`).join('')}</div>
+       ${planShell}
        <div class="ds-grid">
        ${panel('trend',1,'Price & trend',controls('overlay',o)+controls('brick',o))}
        ${panel('speed',2,'Momentum',controls('study',o))}
@@ -253,7 +306,14 @@ export function deskPage(app){
       };
       up(true);
     },
+    live(el){
+      if(!el.querySelector('.pl-card'))el.querySelector('.scm').insertAdjacentHTML('afterend',planShell);
+      const e=app.view(),clock=performance.now();
+      if(e&&(engine!==e||!el._planAt||clock-el._planAt>=350||cache?.lastStatus!==app.fs)){
+        sync(el,e);el._planAt=clock;cache.lastStatus=app.fs;
+      }
+    },
     up(){up()},
-    hide(){root=engine=cache=null}
+    hide(){root=null}
   };
 }
