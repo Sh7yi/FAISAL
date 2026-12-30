@@ -72,3 +72,25 @@
 @container (max-width:300px){.pl-face{padding:10px 8px;gap:8px}.pl-head>strong{font-size:25px}.pl-head>div,.pl-head span{font-size:11px}.pl-prices span{font-size:10px}.pl-text b{font-size:13px}.pl-text span{font-size:11px}}
 @container (max-width:248px){.pl-head,.pl-prices{grid-template-columns:1fr}.pl-head>div{text-align:left}.pl-prices>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px;padding:2px 6px}.pl-prices>div+div{border:0}}
 .live .mod .pl-open{font-size:13px;font-weight:650;color:var(--gold);min-height:30px}
+
+/* Strategy selector and closed Heikin Ashi charts on both signal cards. */
+.ha-modes{display:grid;grid-template-columns:.65fr 1.1fr 1.1fr;gap:3px;padding:5px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.ha-modes button{font:600 13px/1.2 var(--sf);padding:6px 3px;color:var(--dim);min-height:34px;border-radius:8px}
+.ha-modes button[aria-pressed=true]{color:var(--gold);background:var(--bg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 45%,transparent)}
+.ha-modes button:focus-visible{outline:2px solid var(--blue)}
+.ha-guide{border-bottom:1px solid var(--line);padding-bottom:12px}
+.ha-guide>b,.pl-why>b{color:var(--ink);display:block;margin:12px 0 5px;font-size:14px}
+.ha-guide>b+p{margin:3px 0}
+.ha-steps,.ha-pair{display:grid;gap:6px;margin:10px 0}
+.ha-steps{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px;font-weight:600}
+.ha-steps>div{border-top:3px solid var(--line);padding:5px 0 0}
+.ha-steps .done{border-color:var(--teal);color:var(--ink)}
+.ha-steps .next{border-color:var(--gold);color:var(--gold)}
+.ha-pair{grid-template-columns:minmax(0,1fr);gap:10px}
+.ha-chart{padding:9px 10px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.ha-chart>b{color:var(--ink)}
+.ha-chart svg{display:block;width:100%;margin:6px 0}
+.ha-chart text{font:12px var(--mono);fill:var(--dim)}
+.ha-chart>span{font-size:12px}
+@container (min-width:680px){.ha-pair{grid-template-columns:repeat(2,minmax(0,1fr))}.ha-steps{grid-template-columns:repeat(6,minmax(0,1fr))}.ha-chart svg{max-height:250px}.ha-modes{display:flex;justify-content:center}.ha-modes button{min-width:150px}}
+@container (max-width:320px){.ha-modes button,.ha-steps{font-size:11px}.pl-card summary{font-size:12px;padding:10px 8px}.ha-steps{gap:4px}.pl-why{padding:0 8px 9px}}

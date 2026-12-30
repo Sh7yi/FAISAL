@@ -1,5 +1,6 @@
 // A read-only scenario at the selected desk interval. Never submits or records a trade.
 import {bricks,frames,MIN} from './desk.js';
+import {LOW,WINDOW} from './heikin.js';
 
 const last=a=>a.at(-1),valid=Number.isFinite;
 const sign=(x,band=0)=>x>band?1:x< -band?-1:0;
@@ -8,6 +9,11 @@ const fmt=n=>valid(n)?n.toFixed(2):'—';
 const row=(name,side,note)=>({name,side,note});
 const wait=(reason,rows=[])=>({action:'WAIT',side:0,reason,rows});
 export const flowTypes=new Set(['absorbBuy','absorbSell','sweepUp','sweepDn','stop','accept','reject']);
+
+export function priceBarriers(L){
+  return [L.prev?.h,L.prev?.l,L.weekly?.h,L.weekly?.l,...L.pivots.map(x=>x[1]),
+    ...L.sessions.filter(x=>x.range&&!x.open&&!x.partial).flatMap(x=>[x.range.h,x.range.l])].filter(valid);
+}
 
 // One direction per family. Long averages without enough history abstain.
 // Rebuild this part only when the closed bars or desk settings change.
@@ -38,8 +44,7 @@ export function evidence(m,{tf,brick}){
     majority([a.mean,p.poc,(p.val+p.vah)/2].map(x=>sign(c-x,.05*atr))):0;
   const event=last(m.events);
   const recent=event&&last(B).t+tf-event.t<3*tf&&event.t<=last(B).t+tf?event:null;
-  const barriers=[L.prev?.h,L.prev?.l,L.weekly?.h,L.weekly?.l,...L.pivots.map(x=>x[1]),
-    ...L.sessions.filter(x=>x.range&&!x.open&&!x.partial).flatMap(x=>[x.range.h,x.range.l])].filter(valid);
+  const barriers=priceBarriers(L);
   return {c,atr,high,low,barriers,
     trend:row('Trend',trend,`${times.filter(x=>x>0).length} up · ${times.filter(x=>x<0).length} down · ${ema.length} EMAs, bands, Supertrend & bricks`),
     momentum:row('Momentum',momentum,`RSI ${fmt(rsi)} · MACD gap ${fmt(hist)} · ADX ${fmt(adx)} & DI`),
@@ -61,10 +66,10 @@ function flow(m,{book,now,events=[]}){
   return row('Order flow',blocked?0:side,`${n}m delta ${fmt(delta)} oz · ${Math.round((1+skew)*50)}% bids${blocked?' · conflict':''}`);
 }
 
-function prices(m,x,side,book,rows){
+function prices(m,x,side,book,rows,stopAnchor){
   const entry=Math.round((side>0?book.ask:book.bid)*100);
   const range=x.atr*100,spread=Math.round((book.ask-book.bid)*100);
-  const swing=side>0?Math.min(...m.B.slice(-3).map(b=>b.l)):Math.max(...m.B.slice(-3).map(b=>b.h));
+  const swing=stopAnchor??(side>0?Math.min(...m.B.slice(-3).map(b=>b.l)):Math.max(...m.B.slice(-3).map(b=>b.h)));
   const risk=Math.ceil(Math.max(1.25*range,3*spread,side*(entry-100*swing)+.15*range));
   if(risk>3*range)return wait('The latest swing would put the stop too far away.',rows);
   // Keep the target in front of the next reference or unbroken opposing zone.
@@ -84,8 +89,7 @@ function prices(m,x,side,book,rows){
     reason:`TP is ${fmt(reward/risk)}× risk`,rows};
 }
 
-export function combine(m,x,ctx){
-  const {tf,now,book,stale,open,replay,trade}=ctx;
+function feedGuard({now,book,stale,open,replay,trade}){
   if(replay)return wait('Replay mode. Live signals are paused.');
   if(!open)return wait('Gold is closed. Signals resume during market hours.');
   if(stale||!valid(now))return wait('Feed delayed or offline. Waiting for fresh data.');
@@ -93,6 +97,12 @@ export function combine(m,x,ctx){
     return wait('Waiting for fresh prices on both sides.');
   if(!valid(trade?.t)||!valid(trade?.p)||trade.p<=0||now-trade.t>30000||trade.t>now+1000)
     return wait('Waiting for a recent trade.');
+}
+
+export function combine(m,x,ctx){
+  const blocked=feedGuard(ctx);
+  if(blocked)return blocked;
+  const {tf,now,book,trade}=ctx;
   if(!x)return wait('Need at least 34 closed bars and valid indicators.');
   const end=Math.floor(now/tf)*tf;
   if(m.B.length<3||m.B.slice(-3).some((b,i)=>b.t!==end-(3-i)*tf))return wait('Recent bars are missing. Waiting for a complete close.');
@@ -112,30 +122,62 @@ export function combine(m,x,ctx){
   return prices(m,x,side,book,rows);
 }
 
+// Trendlines use smoothed candles. Prices and volatility always come
+// from the exchange and its ordinary two-minute candles.
+export function heikinQuote(m,x,ctx){
+  const blocked=feedGuard(ctx);
+  if(blocked)return blocked;
+  if(!x?.side)return wait(x?.reason||'Waiting for both Heikin Ashi breaks.');
+  const {book,trade,now}=ctx;
+  if(x.trigger!==Math.floor(now/LOW)*LOW||now>=x.breakAt+WINDOW)
+    return wait('The 2m entry window has passed.');
+  if(![x.atr,x.close,x.swing].every(v=>valid(v)&&v>0))return wait('Waiting for 2m price history.');
+  const mid=(book.bid+book.ask)/2;
+  if(book.ask-book.bid>.2*x.atr)return wait('The price gap is too wide for this 2m setup.');
+  if(Math.abs(mid-x.close)>x.atr||Math.abs(mid-trade.p)>x.atr)
+    return wait('Price is too far from the 2m break.');
+  if((x.side>0?book.ask-x.swing:x.swing-book.bid)<=0)return wait('The pullback stop has been crossed.');
+  return prices({zones:x.zones},{atr:x.atr,barriers:priceBarriers(m.levels)},x.side,book,[],x.swing);
+}
+
+// Keep independent clocks so changing the desk interval never reprices an
+// active 2m setup. In Both mode the 15m break reserves the card until the
+// 2m trigger, invalidation or timeout. Opposite qualified plans never mix.
+export function choosePlan(mode,six,ha,state){
+  if(mode==='six')return {...six,source:'six'};
+  if(mode==='ha')return {...ha,source:'ha'};
+  if(ha.side&&six.side===-ha.side)return {...wait('The two strategies disagree.'),source:'conflict'};
+  if(state.breakAt&&!state.cancelled)return {...ha,source:'ha'};
+  return {...six,source:'six'};
+}
+
 // Hold the first qualifying quote within one bar. Suppress it on disagreement.
 // A lost feed or a large move retires it. This is not a fill or position tracker.
 export class Plan{
+  constructor(evaluate=combine){this.evaluate=evaluate}
   read(m,x,ctx){
     const {now,tf,book}=ctx,key=Math.floor(now/tf);
     if(this.key!==key||this.tf!==tf||this.settings!==ctx.settings||this.engine!==ctx.engine||now<this.seen){
       this.key=key;this.tf=tf;this.settings=ctx.settings;this.engine=ctx.engine;this.fixed=null;this.ended=false;
     }
-    const p=combine(m,x,ctx);
+    const p=this.evaluate(m,x,ctx);
     const q=this.fixed;
     if(q){
       const touch=q.side>0?book?.bid:book?.ask;
       const current=q.side>0?book?.ask:book?.bid;
       const drift=Math.abs(q.entry-current)>.35*Math.abs(q.entry-q.sl);
-      if(drift||now-this.seen>6000||!p.rows.length||!valid(touch)||q.side*(touch-q.sl)<=0||q.side*(touch-q.tp)>=0||
+      if(drift||now-this.seen>6000||(!p.side&&!p.rows.length)||!valid(touch)||q.side*(touch-q.sl)<=0||q.side*(touch-q.tp)>=0||
         (p.side&&q.side!==p.side))this.ended=true;
-      if(this.ended&&p.rows.length){
+      if(this.ended&&(p.side||p.rows.length)){
         this.seen=now;
         return wait((drift?'Price moved too far.':'Setup expired.')+' Waiting for the next bar.',p.rows);
       }
     }
     this.seen=now;
     if(!p.side)return p;
-    if(!q)this.fixed={...p,at:now,expires:(key+1)*tf};
+    if(!q)this.fixed={...p,at:now,expires:this.evaluate===heikinQuote?
+      Math.min((key+1)*tf,x.breakAt+WINDOW):(key+1)*tf};
+    if(this.evaluate===heikinQuote)return {...this.fixed};
     return {...this.fixed,rows:p.rows,reason:p.rows.filter(r=>r.side===p.side).length+' of 6 agree · '+this.fixed.reason};
   }
 }
