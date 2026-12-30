@@ -15,6 +15,7 @@ export function vwap(B,{from=null,how='day'}={}){let pv=0,v=0,p2=0,on=from===nul
 const sh=(x,k)=>x.map((_,i)=>i-k>=0&&i-k<x.length?x[i-k]:N);
 // Library: id -> {name, pane, params, calc(B,p) -> [{n:name, v:values, s:style}], note}
 export const LIB={
+ ribbon:{name:'Five moving averages (EMA ribbon)',pane:0,p:{},f:B=>[9,21,50,100,200].map((n,c)=>({n:'EMA '+n,v:ema(C(B),n),c}))},
  vwap:{name:'Average price of the day (VWAP)',pane:0,p:{bands:1,reset:'day'},f:(B,p)=>{const[m,s]=vwap(B,{how:p.reset});return[{n:'VWAP',v:m,c:0},...(p.bands?[1,2].flatMap(k=>[{n:'+'+k+'σ',v:m.map((x,i)=>x+k*s[i]),c:0,d:1},{n:'-'+k+'σ',v:m.map((x,i)=>x-k*s[i]),c:0,d:1}]):[])]},note:'Average price weighted by traded volume since the reset.'},
  avwap:{name:'Average price from a moment you choose',pane:0,p:{from:0},f:(B,p)=>[{n:'AVWAP',v:vwap(B,{from:p.from})[0],c:1}],note:'The average price from the moment you choose.'},
  twap:{name:'Average price by time (TWAP)',pane:0,p:{},f:B=>{let s=0,n=0;return[{n:'TWAP',v:B.map((b,i)=>{if(reset(B,i)){s=n=0}s+=(b.o+b.h+b.l+b.c)/4;return s/++n}),c:2}]}},
