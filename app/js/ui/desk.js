@@ -1,5 +1,7 @@
 import {frames,periods,MIN,HOUR,closedBars,direction,studies,bricks,marks,outcomes,zones,keyLevels,sessionStudy,deltaTail,depth} from '../core/desk.js';
-import {Plan,evidence,flowTypes} from '../core/plan.js';
+import {scanHeikin,LOW} from '../core/heikin.js';
+import {modes,selector,stageName,heikinDetails} from './heikin.js';
+import {Plan,evidence,flowTypes,choosePlan,heikinQuote} from '../core/plan.js';
 import {isOpen} from '../core/market.js';
 import {VENUES} from '../core/feeds.js';
 
@@ -180,25 +182,30 @@ function build(app,o,e){
   const h=app.rp?[]:app.kl['1h']||[],D=app.rp?[]:app.kl['1d']||[];
   const series=frames.map(tf=>closedBars(M,tf,now,h)),B=series[frames.indexOf(o.tf)];
   const stamp=B.length?app.full(last(B).t+o.tf):'—';
-  return {B,s:studies(B),stamp,levels:keyLevels(M,D,now),delta:deltaTail(M,now),
+  return {B,ha:scanHeikin(M,now),s:studies(B),stamp,levels:keyLevels(M,D,now),delta:deltaTail(M,now),
     dir:series.map((a,i)=>a.length&&now-last(a).t>=2*frames[i]?'Old':direction(a)),
     events:marks(B,o.tf),zones:zones(B,o.tf),session:sessionStudy(M,now,o.session)};
 }
 const planShell=`<div class="pl-card" aria-label="Combined signal">
-  <div class="pl-face"></div>
+  ${selector}<div class="pl-face"></div>
   <details><summary>How the six screens voted</summary><div class="pl-why"></div></details>
 </div>`;
 
-function renderPlan(el,p,o,app,e){
+function renderPlan(el,p,o,app,e,mode,state,six){
   const card=el.querySelector('.pl-card');
   if(!card)return;
-  const {action,side,reason,entry,sl,tp,rows}=p;
+  const {action,side,reason,entry,sl,tp}=p,rows=six.rows;
+  if(card.dataset.mode!==mode){
+    card.dataset.mode=mode;
+    card.querySelectorAll('[data-strategy]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.strategy===mode)));
+  }
+  const source=p.source==='ha'?'HA 15m → 2m':p.source==='six'?'Six · '+tfName(o.tf):'Both';
   const v=VENUES[e.venue],color=side>0?'up':side<0?'dn':'gold';
   const price=(label,value,c)=>`<div><span>${label}</span><b style="color:var(--${side?c:'dim'})">${num(value)}</b></div>`;
   const time=side?`Set ${app.tm(p.at,1)} · expires ${app.tm(p.expires)}`:'No active setup';
   const face=`<div class="pl-head">
       <strong role="status">${action}</strong>
-      <div><b>${tfName(o.tf)} · ${v.name} · ${v.inst}</b><span>${time}</span></div>
+      <div><b>${source} · ${v.name} · ${v.inst}</b><span>${time}</span></div>
     </div>
     <div class="pl-prices">${price('Entry',entry,'ink')}${price('SL · Stop loss',sl,'dn')}${price('TP · Take profit',tp,'up')}</div>
     <div class="pl-text"><b>${reason}</b><span>Paper only · Unproven · Broker prices may differ</span></div>`;
@@ -209,15 +216,21 @@ function renderPlan(el,p,o,app,e){
   if(card.dataset.tone!==color){card.dataset.tone=color;card.style.setProperty('--accent',paint(color))}
   put('.pl-face',face);
   const summary=card.querySelector('summary');
-  const label=rows.length?'How the six screens voted':'How the signal works';
+  const label=mode==='six'?(rows.length?'How the six screens voted':'How the signal works'):
+    'Heikin Ashi · '+stageName(state)+' · Charts';
   if(summary.textContent!==label)summary.textContent=label;
   if(!card.querySelector('details').open){put('.pl-why','');return}
   const grid=rows.map(r=>`<div><b>${r.name}</b><strong class="${r.side>0?'up':r.side<0?'dn':''}">${r.side>0?'↑ Up':r.side<0?'↓ Down':'Neutral'}</strong><span>${r.note}</span></div>`).join('');
-  put('.pl-why',`<div class="pl-votes">${grid}</div>
+  if(card._haState!==state){
+    card._haState=state;card._haBody=heikinDetails(state,app);
+  }
+  const rules=mode==='both'?'<p>Both uses Six screens until a 15m line breaks. Then it waits for the 2m trigger. Opposing active signals give WAIT.</p>':'';
+  const sixBody=mode==='ha'?'':`<b>Six screens · ${tfName(o.tf)}</b><div class="pl-votes">${grid}</div>
     <p>At least four groups must agree, including trend, momentum and order flow. An opposing group means WAIT. Votes measure agreement, not win probability.</p>
     <p>The desk uses ${tfName(o.tf)} closed bars, ${labels[o.session]} volume and ${num(o.brick)} bricks. Available studies count even when hidden. Breaks use the last three bars. Historical returns stay separate.</p>
     <p>Entry uses the first qualifying ask for BUY or bid for SELL. SL goes beyond the last three bars, at least 1.25 times the average true range (ATR). TP aims for twice the risk. A nearby level can reduce it to 1.5× or cancel the setup.</p>
-    <p>Prices stay fixed until the next bar at most. Disagreement hides them. If updates pause for over six seconds, the exit price is seen, or the current price moves over 35% of the initial risk from entry, the setup expires. Times use ${app.tzn()}. No orders, fills or costs are simulated.</p>`);
+    <p>Prices stay fixed until the next bar at most. Disagreement hides them. If updates pause for over six seconds, the exit price is seen, or the current price moves over 35% of the initial risk from entry, the setup expires. Times use ${app.tzn()}. No orders, fills or costs are simulated.</p>`;
+  put('.pl-why',rules+(mode==='six'?'':card._haBody)+sixBody);
 }
 
 export function deskPage(app){
@@ -227,7 +240,9 @@ export function deskPage(app){
     if(options[k].includes(v))o[k]=v;
   }
   let root,cache,engine,rev,at=0,flowAt=0;
-  const plan=new Plan();
+  const plan=new Plan(),haPlan=new Plan(heikinQuote);
+  const saved=app.ls.get('signalMode');
+  let mode=Object.hasOwn(modes,saved)?saved:'both';
   // Both views use the desk settings, even if the Live chart uses second bars.
   function sync(el,e,force=false){
     const now=e.now,clock=performance.now();
@@ -240,9 +255,18 @@ export function deskPage(app){
     }
     const open=!app.hold&&!!app.gold?.open&&isOpen(now);
     const book=depth(e.book,now,stale);
-    const current=plan.read(cache,cache.votes,{engine:e,settings:[e.venue,o.session,o.brick,!!app.rp].join('|'),
-      now,tf:o.tf,open,replay:!!app.rp,stale,book,events:e.det.ev,trade:e.last});
-    renderPlan(el,current,o,app,e);
+    const inputs={engine:e,now,open,replay:!!app.rp,stale,book,events:e.det.ev,trade:e.last};
+    const six=plan.read(cache,cache.votes,{...inputs,tf:o.tf,settings:[e.venue,o.session,o.brick,!!app.rp].join('|')});
+    const ha=haPlan.read(cache,cache.ha,{...inputs,tf:LOW,settings:e.venue});
+    const card=el.querySelector('.pl-card');
+    if(!card.onclick)card.onclick=event=>{
+      const key=event.target.closest('[data-strategy]')?.dataset.strategy;
+      if(!Object.hasOwn(modes,key)||mode===key)return;
+      mode=key;app.ls.set('signalMode',mode);
+      sync(el,app.view());
+    };
+    const current=choosePlan(mode,six,ha,cache.ha);
+    renderPlan(el,current,o,app,e,mode,cache.ha,six);
     return {changed,stale,now,clock};
   }
   const render=(id,html)=>{const el=$('#ds-'+id+' .ds-body',root);if(el.innerHTML!==html)el.innerHTML=html};
