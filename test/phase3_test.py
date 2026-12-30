@@ -112,7 +112,11 @@ async def main():
                 k,_,q=h.partition(':')
                 if q: await tab(g,q)
                 else: await go(g,k)
-                x=await g.inner_text('#page'); w=set(m.group(0).lower() for m in r_.finditer(JARGON,x))
+                x=await g.inner_text('#page')
+                if k=='live' and await g.locator('.pl-prices').count():
+                    assert await g.locator('.pl-prices span').all_text_contents()==['Entry','SL · Stop loss','TP · Take profit']
+                    x=x.replace('Entry\n','',1)
+                w=set(m.group(0).lower() for m in r_.finditer(JARGON,x))
                 if w: bad.append((h,sorted(w)))
                 if h not in('settings','more'):
                     if await g.locator('.hp').count()!=1: no.append(h); continue
@@ -131,6 +135,7 @@ async def main():
         # Which way now?
         push="""s=>{const e=ATLAS.e;for(let i=0;i<40;i++){e.vnow+=80;e.trade({t:e.vnow-1,p:+(e.last.p+(i%8==7?.1*s:0)).toFixed(1),q:1.5,s,id:'q'+Math.random()})}e._sr=null;ATLAS._st=null}"""
         h=await ctx(); await go(h,'live')
+        await h.locator('.pl-older summary').tap()
         async def a():
             big="""s=>{const e=ATLAS.e;for(let i=0;i<2100;i++){e.vnow+=1000;e.trade({t:e.vnow-1,p:+(e.last.p+(i%60==7?.1*s:0)).toFixed(1),q:i%30==5?25:1.2,s:i%30==5?s:(i%3==0?s:i%2?1:-1),id:'b'+Math.random()})}e._sr=null}"""
             f=lambda:h.evaluate("(()=>{ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));return document.querySelector('.d30').innerText.replace(/\\n/g,' | ')})()")
@@ -139,11 +144,11 @@ async def main():
             await h.evaluate(big,1); await h.wait_for_timeout(400); u=await f()
             await h.evaluate("ATLAS.e.gaps.push({why:'connection',from:ATLAS.e.now-6e5,to:ATLAS.e.now-5e5})"); m=await f(); await h.evaluate("ATLAS.e.gaps.pop()")
             await h.locator('.d30').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.locator('#pf').tap(); await h.wait_for_timeout(400); y=await h.inner_text('[data-mod=scalp]'); print('  ',d,'/',v,'/',u[:160],'/',m); j=__import__('re').search(JARGON,u+d+x+m)
-            return 'ONLY SELL' in d and 'do not buy' in d and d.count('\u2713')>=4 and '49 of 100' in d and d.index('49 of 100')<d.index('Big trades') and not two and v==-1 and 'ONLY BUY' in u and 'WAIT' in m and 'missing' in m and 'coin' in x and 'Who pushes?' in y and not j and not any(q in u+d+x for q in('NaN','undefined','Infinity'))
+            return 'DOWNWARD' in d and '30-minute study only' in d and d.count('\u2713')>=4 and '49 of 100' in d and d.index('49 of 100')<d.index('Big trades') and not two and v==-1 and 'UPWARD' in u and 'WAIT' in m and 'missing' in m and 'coin' in x and 'Who pushes?' in y and not j and not any(q in u+d+x for q in('NaN','undefined','Infinity'))
         await t('one direction from 30 minutes: reasons, not flipped by one push, honest number, fast on request',a)
         async def sc(): await h.wait_for_timeout(500); return (await h.inner_text('.le')).replace('\n',' | ')
         async def a():
-            first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('[data-mod=scalp]'); print('  ',u,'/',d); return first=='scalp' and 'BUYERS' in u and 'SELLERS' in d and 'They push' in u and 'They push' in d and 'WAIT' in x and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
+            first=await h.evaluate("document.querySelector('.mods').firstElementChild.dataset.mod"); await h.evaluate(push,1); u=await sc(); await h.evaluate('ATLAS.e.vnow+=40000;0'); await h.evaluate(push,-1); await h.evaluate(push,-1); d=await sc(); x=await h.inner_text('.pl-older'); print('  ',u,'/',d); return first=='scalp' and 'BUYERS' in u and 'SELLERS' in d and 'They push' in u and 'They push' in d and 'WAIT' in x and not __import__('re').search(JARGON,x) and not any(q in x for q in('NaN','undefined','Infinity'))
         await t('which way now: first under the chart, up and down follow the trades',a)
         async def a():
             await h.locator('.le').tap(); await h.wait_for_timeout(300); x=await h.inner_text('#sheet'); await h.evaluate('ATLAS.close()'); return 'Should I enter?' in x and '58 of 100' in x and '52 of 100' in x and 'coin' in x and not __import__('re').search(JARGON,x)
@@ -158,6 +163,7 @@ async def main():
             await h.evaluate("ATLAS.hold=true;ATLAS.gold={open:false,next:Date.now()+36e5,close:Date.now()-1e6};ATLAS.mods.scalp(document.querySelector('[data-mod=scalp]'));0"); x=await h.inner_text('[data-mod=scalp]'); await h.locator('[data-r]').tap(); await h.wait_for_timeout(150); y=await h.inner_text('.scm'); print('  ',x.replace('\n',' | ')[:160]); return 'CLOSED' in x and 'BUYERS' not in x and 'closed' in y
         await t('which way now: no direction while gold is closed',a)
         w=await ctx(); await go(w,'live')
+        await w.locator('.pl-older summary').tap()
         async def a():
             js="""o=>{const A=ATLAS,I='flow.60-0.8-3-0|10m',r=A.P.rules.find(x=>x.id===I),g={n:100,net:.4,t:2.6,win:.6,dd:3};A.edge={combos:840,positive:41,trades:'x',days:18,cost:.225,fams:[],rules:{[I]:o==='none'?{}:o==='bad'?{check:g,last:{...g,net:-.2}}:{check:g,last:g}}};A._pv=null;A.P.pos.clear();if(o!=='silent')A.P.pos.set(I,{r,s:1,t:A.e.now-(o==='old'?9000:500),at:A.e.now+1e9,A:1,why:'Because of a test.',state:'wait'});const d=A.decide();A.P.pos.clear();return d[0]}"""
             o=[await w.evaluate(js,q) for q in('none','bad','silent','old','good')]; print('  ',o); return o==['WAIT','WAIT','WAIT','WAIT','▲ BUY']
