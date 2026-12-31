@@ -2,7 +2,7 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
 import {LiqMap} from '../app/js/core/liq.js';
-import {Account,RULE,MONEY,gap} from '../app/js/core/account.js';
+import {Account,RULE,MONEY,gap,okPts,margin} from '../app/js/core/account.js';
 
 const MIN=60000,minute=saved=>new Account(saved,MIN);
 const T=Date.UTC(2026,11,31,10),lo=35900,N=300;
@@ -70,4 +70,46 @@ test('no waiting: it trades at once when the price comes close, and when an orde
 test('the two accounts are separate, and an account from before stays the one-minute account',()=>{
   const old=JSON.parse(JSON.stringify(minute().d));delete old.wait;old.balance=519.3;const a=minute(old);A.deepEqual([a.d.wait,a.d.balance],[MIN,519.3]);A.equal(new Account(null).d.wait,0);
   a.reset();A.deepEqual([a.d.wait,a.d.balance],[MIN,500]);const b=new Account;b.reset();A.equal(b.d.wait,0);
+});
+
+// ---------- stop loss and take profit in points, like MT5 ----------
+const late=(x,...m)=>i=>i<100?0:i<110?1.55:x(i-110);
+test('points: 1 point is 0.01; the next trade gets them, BUY and SELL the same way',()=>{
+  for(const s of [-1,1]){
+    const acc=minute();A.equal(acc.points(150,300),true);
+    const {a}=play(s,late(k=>Math.min(6,1.55+k*.05)),{acc});const t=a.d.trades[0];
+    A.equal((t.tp-t.en)*t.side,300);A.equal((t.en-t.sl)*t.side,150);A.equal(t.why,'target');A.equal(t.usd,29.3);
+    const b=minute();b.points(150,300);const u=play(s,late(k=>1.55-Math.min(1.6,k*.05)),{acc:b}).a.d.trades[0];A.equal(u.why,'stop');A.equal(u.usd,-15.7);
+  }
+});
+test('points: wrong numbers are refused, 0 is none, reset keeps them, old accounts start with 100 and 200',()=>{
+  const a=minute();for(const [s,t] of [[19,200],[100,5],[-100,200],[100.5,200],[NaN,200],['100',200],[100,10001],[null,200]])A.equal(a.points(s,t),false);A.deepEqual(a.d.set,{sl:100,tp:200});
+  A.equal(okPts(0)&&okPts(20)&&okPts(10000),true);A.equal(a.points(0,50),true);a.reset();A.deepEqual(a.d.set,{sl:0,tp:50});
+  const old=JSON.parse(JSON.stringify(minute().d));delete old.set;A.deepEqual(minute(old).d.set,{sl:100,tp:200});old.set={sl:-4,tp:'x'};A.deepEqual(minute(old).d.set,{sl:100,tp:200});
+});
+test('no stop: goes on below it, and is closed when half of the needed money is left',()=>{
+  const acc=minute();acc.points(0,0);const r=play(-1,late(k=>1.55-k*.25),{n:380,acc});const t=r.a.d.trades[0];
+  A.equal(t.sl,null);A.equal(t.tp,null);A.equal(t.why,'empty');A.ok(r.a.d.balance<=margin(t.en/100)/2&&r.a.d.balance>margin(t.en/100)/2-3,r.a.d.balance);
+  const b=minute();b.points(0,0);const q=play(-1,late(()=>1.0),{n:2100,acc:b});A.equal(q.a.d.trades[0].why,'time');
+});
+test('the open trade: new stop and target count from then on, and survive closing ATLAS',()=>{
+  for(const s of [-1,1]){
+    let a=minute();const L=new LiqMap,H=[],E=[];
+    for(let i=0;i<330;i++){
+      const c=col(i,P(s,late(k=>k<60?1.55+k*.03:3.35-(k-60)*.05)(i)),W(s));H.push(c);L.feed(c,new Map);
+      if(i===120){a.points(100,1000);A.equal(a.d.open.tp,a.d.open.en-s*200)} // the open trade keeps its own
+      if(i===130){const p=a.d.open;A.equal(a.modify(p.id,p.sl,null,H.at(-2)),'')}
+      if(i===165){const p=a.d.open,k=H.at(-2);A.equal(a.modify(p.id,p.en+p.side*80,null,k),'');A.equal(p.was.length,2);a=minute(JSON.parse(JSON.stringify(a.d)))}
+      E.push(...a.step(L.segs,H,[],true));
+    }
+    const t=a.d.trades[0];A.equal(t.side,-s);A.equal(t.why,'stop');A.equal(t.move,.8);A.equal(t.usd,7.3);A.equal(a.d.balance,507.3);
+  }
+});
+test('the open trade: refused when the price is already there, when it is closed, or when prices are missing',()=>{
+  for(const s of [-1,1]){
+    const {a,H}=play(s,late(()=>1.55),{n:130}),p=a.d.open,c=H.at(-1),x=p.side>0?c.bb:c.ba,d=p.side,keep=JSON.stringify(p);
+    for(const [sl,tp,why] of [[x,null,'stop'],[x+d,null,'stop'],[null,x,'target'],[null,x-d,'target'],[NaN,null,'stop'],[null,1.5,'target'],[undefined,null,'stop']])A.equal(a.modify(p.id,sl,tp,c),why);
+    A.equal(a.modify(p.id+1,p.sl,p.tp,c),'gone');A.equal(a.modify(p.id,p.sl,p.tp,{...c,t:c.t+9000}),'wait');A.equal(a.modify(p.id,p.sl,p.tp,null),'wait');a.waiting=true;A.equal(a.modify(p.id,p.sl,p.tp,c),'wait');a.waiting=false;
+    A.equal(JSON.stringify(p),keep);A.equal(a.modify(p.id,x-d,x+d,c),'');A.equal(minute().modify(1,1,1,c),'gone');
+  }
 });

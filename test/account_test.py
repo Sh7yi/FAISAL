@@ -1,8 +1,9 @@
-# The page "Paper account" at phone size. Start `node test/mock.mjs 8123 100` first. Target and stop are smaller here only, inside the test page.
+# The page "Paper account" at phone size. Start `node test/mock.mjs 8123 100` first. The distance to an order is bigger here only, inside the test page; stop and target are set with the app's own buttons.
 import sys,asyncio
 from playwright.async_api import async_playwright
 src=open(__file__.replace('account_test','phone_test')).read(); exec(src[:src.index('R=[]\nasync def nolk')])
-R=[]; FAST="import('/js/core/account.js').then(m=>{m.RULE.near=80;m.RULE.tp=60;m.RULE.sl=50;return true})"
+R=[]; FAST="import('/js/core/account.js?v=2').then(m=>{m.RULE.near=80;return true})"
+SET=lambda g:g.evaluate("ATLAS.account.d.set")
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
@@ -22,6 +23,14 @@ async def main():
         async def a():
             x=await g.inner_text('#page'); await g.get_by_role('button',name='Paper account').tap(); await g.wait_for_timeout(1500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/pa_new.png'); return 'Paper account' in x and 'Price studier' in x and 'No waiting' in y and 'Wait 1 minute' in y and await g.evaluate("ATLAS.account.mine&&ATLAS.account.d.wait===0&&ATLAS.account.both.map(d=>d.start).join()==='500,500'")
         await t('on the page “More”; two new accounts with $500, no waiting first',a)
+        async def a():
+            i=g.locator('#page input[data-pt=sl]'); j=g.locator('#page input[data-pt=tp]'); first=[await i.input_value(),await j.input_value()]; say=await g.inner_text('.pa-set')
+            await i.fill('5'); await g.wait_for_timeout(1900); bad=await g.inner_text('#page [data-say=sl]'); s0=await SET(g)
+            await i.fill('50'); await j.fill('60'); await g.locator('h1').first.tap(); await g.wait_for_timeout(1900); s1=await SET(g); t1=await g.inner_text('.pa-set')
+            await g.locator('#page [data-k=tp][data-by="10"]').tap(); await g.locator('#page [data-k=tp][data-by="10"]').tap(); await g.locator('#page [data-k=tp][data-by="-10"]').tap(); await g.wait_for_timeout(1300); s2=await SET(g); await j.fill('60')
+            await g.evaluate("location.hash='more'"); await g.wait_for_timeout(1900); s3=await SET(g); o=await g.evaluate("ATLAS.account.both[1].set"); st=await g.evaluate("JSON.parse(localStorage.getItem('atlas.account.v1.okx.now')).set"); await g.evaluate("location.hash='account'"); await g.wait_for_timeout(900); await g.screenshot(path='/tmp/e2e/pa_set.png')
+            print('   ',first,bad,s0,s1,s2,s3,o,st); return first==['100','200'] and '1.00 in price: −$10.70' in say and '2.00 in price: +$19.30' in say and 'Write 20' in bad and s0=={'sl':100,'tp':200} and s1=={'sl':50,'tp':60} and '−$5.70' in t1 and s2['tp']==70 and s3==st=={'sl':50,'tp':60} and o=={'sl':100,'tp':200}
+        await t('stop and target in points: typed, with plus and minus, wrong numbers refused, saved, only this account',a)
         await g.evaluate(FAST)
         async def a():
             seen=False
@@ -43,6 +52,28 @@ async def main():
         async def a():
             await g.locator('[data-t]').first.tap(); await g.wait_for_timeout(600); x=await g.inner_text('#sheet'); n=await g.locator('#sheet svg').count(); await g.screenshot(path='/tmp/e2e/pa_story.png'); ok=await g.evaluate("(s=>s.scrollWidth<=s.clientWidth+1)(document.querySelector('#sheet'))"); await g.evaluate('ATLAS.close()'); print('   ',x[-330:].replace('\n',' ')); return 'had waited' in x and 'fee' in x and n==1 and ok and 'NaN' not in x and 'undefined' not in x
         await t('the story of a trade with its picture',a)
+        async def a():
+            # A trade that is open: stop to the opening price, no target, wrong numbers refused, then a wide stop and target.
+            await g.evaluate("ATLAS.account.both[0].set={sl:600,tp:900}"); ok=False
+            for i in range(900):
+                o=await g.evaluate("ATLAS.account.d.open")
+                if o and abs(o['tp']-o['en'])==900 and await g.locator('#pa-mod').count(): ok=True; break
+                await g.wait_for_timeout(300)
+            if not ok: print('    no trade'); return False
+            await g.locator('#pa-mod').tap(); await g.wait_for_timeout(500); S=g.locator('#sheet'); v=[await S.locator('[data-pt=sl]').input_value(),await S.locator('[data-pt=tp]').input_value()]; x=await S.inner_text(); await g.screenshot(path='/tmp/e2e/pa_mod.png')
+            await S.locator('[data-pt=tp]').fill('-3000'); await g.wait_for_timeout(300); bad=await g.inner_text('#pm-bad'); dis=await g.locator('#pm-ok').is_disabled(); await g.screenshot(path='/tmp/e2e/pa_mod_bad.png')
+            await S.locator('[data-set=tp]').tap(); await S.locator('[data-pt=sl]').fill('700'); await S.locator('[data-k=sl][data-by="10"]').tap(); await S.locator('[data-k=sl][data-by="10"]').tap(); await S.locator('[data-k=sl][data-by="-10"]').tap(); await g.wait_for_timeout(300); y=await S.inner_text(); wide=await S.evaluate("s=>s.scrollWidth<=s.clientWidth+1"); await g.locator('#pm-ok').tap(); await g.wait_for_timeout(700)
+            q=await g.evaluate("ATLAS.account.d.open"); st=await g.evaluate("JSON.parse(localStorage.getItem('atlas.account.v1.okx.now')).open"); hid=await g.locator('#sheet').is_hidden(); card=await g.inner_text('#pa-open'); await g.screenshot(path='/tmp/e2e/pa_after.png'); print('   ',v,bad,dis,q and (q['side'],q['en'],q['sl'],q['tp']),hid)
+            ok=v==['600','900'] and '−$60.70' in x and '+$89.30' in x and 'already there' in bad and dis and 'No take profit' in y and wide and hid and q['id']==o['id'] and (q['en']-q['sl'])*q['side']==710 and q['tp'] is None and st['sl']==q['sl'] and 'none' in card and len(q['was'])==1
+            # stop at the opening price: allowed only while the price is on the good side
+            for i in range(200):
+                w=await g.evaluate("(()=>{const p=ATLAS.account.d.open,c=ATLAS.e.heat.a.at(-1);return p&&((p.side>0?c.bb:c.ba)-p.en)*p.side})()")
+                if w is None: print('    closed before'); return ok
+                if w>30: break
+                await g.wait_for_timeout(300)
+            else: print('    price stayed on the other side'); return ok
+            await g.locator('#pa-mod').tap(); await g.locator('#sheet [data-set=sl][data-to="0"]').tap(); await g.wait_for_timeout(150); z=await g.inner_text('#sheet'); await g.screenshot(path='/tmp/e2e/pa_be.png'); await g.locator('#pm-ok').tap(); await g.wait_for_timeout(500); q=await g.evaluate("ATLAS.account.d.open||ATLAS.account.d.trades[0]"); print('    at my price',q['sl']==q['en']); return ok and '−$0.70' in z and q['sl']==q['en']
+        await t('the open trade: change stop and target, refused when the price is already there',a)
         async def a():
             await g.wait_for_timeout(600); q=await ctx(hash='account',c=g.context); x=await q.inner_text('#pa-state'); m=await q.evaluate("ATLAS.account.mine"); r=await q.locator('#pa-reset').is_disabled(); await q.close(); return 'another window' in x and not m and r
         await t('a second window does not trade in the same account',a)

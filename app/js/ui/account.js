@@ -2,20 +2,24 @@
 // Two of them run side by side: one trades at once, one only after the order has waited for a minute.
 // It is added from outside like the price studier. It only reads the orders and prices of ATLAS,
 // has its own storage, and cannot reach a broker.
-import {Account,RULE,WAITS,MONEY,at,margin} from '../core/account.js';
+// The number makes sure that the phone never mixes an old and a new file.
+import {Account,RULE,LIMIT,WAITS,MONEY,at,margin,money,okPts} from '../core/account.js?v=2';
 
 const app=window.ATLAS,{$,esc,fmtQ}=app;
 const key=(v,w)=>'atlas.account.v1.'+v+(w?'':'.now'),f2=x=>x.toFixed(2),px=c=>f2(c/100);
 const usd=x=>(x<0?'−':x>0?'+':'')+'$'+f2(Math.abs(x)),tone=x=>x>0?'up':x<0?'dn':'dim';
 const name=s=>s>0?'BUY':'SELL',col=s=>s>0?'up':'dn';
 const span=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<90?s+' s':Math.round(s/60)+' min'};
-const WHY={target:'reached the target',stop:'hit the stop',time:'closed after 30 minutes'};
+const WHY={target:'reached the target',stop:'hit the stop',time:'closed after 30 minutes',empty:'ran out of money'};
+const lvl=c=>c===null?'none':px(c),num=v=>String(v).replace('-','−');
 let all2=[],w0=(()=>{try{return +localStorage.getItem('atlas.account.view')||0}catch{return 0}})(),ac=null,venue='',engine=null,mine=false,release=null,asking=false,error='',sure=0,open=null,dirty=false,savedAt=0,drawnAt=0;
 
 const css=document.createElement('style');
 css.textContent=`.pa-top{background:var(--panel);border-radius:12px;padding:14px;margin:10px 0}.pa-top .big{margin:2px 0 10px}.pa-top .kv{grid-template-columns:repeat(4,1fr)}
 .pa-open{border:1px solid var(--line);border-left:5px solid var(--side);border-radius:12px;padding:12px 14px;margin:10px 0}.pa-open h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;gap:10px}.pa-open h3 span{font-family:var(--mono)}.pa-open .kv{grid-template-columns:repeat(4,1fr);gap:8px}.pa-open .kv b{font-size:14px}
 .pa .tl,.pa-sheet .tl{grid-template-columns:62px 14px minmax(0,1fr) auto}.pa .tl em{white-space:normal}.pa-chart{width:100%;height:auto;display:block;background:var(--panel);border-radius:10px;margin:10px 0}
+.pa-set{background:var(--panel);border-radius:12px;padding:4px 14px 12px;margin:8px 0}.pa-set input{background:var(--bg)}
+.pa-pt{display:grid;grid-template-columns:minmax(0,1fr) 48px 84px 48px;gap:6px;align-items:center;margin-top:12px}.pa-pt b{font-size:15px}.pa-pt .btn{padding:0;font-size:22px;background:var(--panel2)}.pa-pt input{text-align:center;font-family:var(--mono);padding:0 4px}.pa-say{margin:5px 0 0;font-size:13px;color:var(--dim)}.pa-say.bad{color:var(--dn)}
 .pa .btn[data-sure="1"]{background:var(--dn);color:#fff}`;
 document.head.append(css);
 
@@ -36,7 +40,7 @@ function own(){
   navigator.locks.request('atlas.account.'+v,{ifAvailable:true},lock=>{if(!lock||v!==venue)return;go();return new Promise(r=>{release=r})}).catch(x=>{error=String(x)}).finally(()=>{asking=false});
 }
 function change(e){
-  save(true);release?.();release=null;mine=false;engine=e;venue=e.venue;load(venue);open=null;own();
+  take();pend=null;save(true);release?.();release=null;mine=false;engine=e;venue=e.venue;load(venue);open=null;own();
 }
 // A small line of the price around a trade, kept with the trade.
 function path(p){
@@ -64,7 +68,7 @@ function run(a,e,H,l,busy){
     const got=a.step(busy?[]:e.liq.segs,H,e.trades.a,q.length>0&&q.every(g=>g.ok));
     for(const x of got){
       dirty=true;
-      if(x.type==='open'){const t=x.trade;tell(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${px(t.sl)} · target ${px(t.tp)}`)}
+      if(x.type==='open'){const t=x.trade;tell(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${lvl(t.sl)} · target ${lvl(t.tp)}`)}
       if(x.type==='close'){const t=x.trade;try{t.path=path(t)}catch{}d.trades.slice(30).forEach(r=>{delete r.path});tell(`Paper ${name(t.side)} ${WHY[t.why]} · ${usd(t.usd)} · account $${f2(d.balance)}`)}
     }
     if(got.length)save(true);else if(d.open){dirty=true;save()} // the last seen second is needed after a pause
@@ -74,18 +78,19 @@ function tick(){
   if(app.page==='account'&&!document.hidden&&Date.now()-drawnAt>450){drawnAt=Date.now();draw()}
 }
 setInterval(tick,250);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
-addEventListener('pagehide',()=>save(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){take();save(true)}});
+addEventListener('pagehide',()=>{take();save(true)});
 
 // ---------- page ----------
 function chart(p,P,live){
   if(!P||P.length<3)return '';
-  const tp=RULE.tp*p.side,sl=-RULE.sl*p.side,o=Math.round(p.order.p*100)-p.en,Y=P.map(a=>a[1]).concat(tp,sl,o),hi=Math.max(...Y)+15,lo=Math.min(...Y)-15,a=P[0][0],z=Math.max(P.at(-1)[0],a+30);
+  // A stop or target that is far away is drawn at the edge, so that the price stays readable.
+  const o=Math.round(p.order.p*100)-p.en,far=Math.max(250,...P.map(a=>Math.abs(a[1])*1.5),Math.abs(o)),cut=v=>Math.max(-far,Math.min(far,v)),S=[['Target',p.tp,'up','5 4'],['Stop',p.sl,'dn','2 4']].filter(a=>a[1]!==null).map(([n,c,k,h])=>{const v=c-p.en,w=cut(v);return{n,c,k,h,v:w,m:w===v?'':v>w?' ↑':' ↓'}}),Y=P.map(a=>a[1]).concat(S.map(a=>a.v),o),hi=Math.max(...Y)+15,lo=Math.min(...Y)-15,a=P[0][0],z=Math.max(P.at(-1)[0],a+30);
   const x=t=>8+(262)*(t-a)/(z-a),y=v=>10+150*(hi-v)/(hi-lo),x0=Math.max(8,x((p.order.t0-p.t)/1000)),xe=x(0);
-  const L=[[tp,'Target '+px(p.tp),'var(--up)'],[o,'Order '+f2(p.order.p),`var(--${col(p.order.side)})`],[0,name(p.side)+' '+px(p.en),'var(--ink)'],[sl,'Stop '+px(p.sl),'var(--dn)']].sort((m,n)=>n[0]-m[0]).map(r=>({y:y(r[0]),t:r[1],c:r[2]}));
-  L.forEach((r,i)=>{r.l=i?Math.max(r.y,L[i-1].l+13):r.y});
+  const L=[...S.map(a=>[a.v,a.n+' '+px(a.c)+a.m,`var(--${a.k})`]),[o,'Order '+f2(p.order.p),`var(--${col(p.order.side)})`],[0,name(p.side)+' '+px(p.en),'var(--ink)']].sort((m,n)=>n[0]-m[0]).map(r=>({y:y(r[0]),t:r[1],c:r[2]}));
+  L.forEach((r,i)=>{r.l=i?Math.max(r.y,L[i-1].l+13):r.y});for(let i=L.length-1,m=176;i>=0;i--,m-=13)if(L[i].l>m)L[i].l=m;else break;
   return `<svg class="pa-chart" viewBox="0 0 360 186" role="img" aria-label="Price around this trade">
-    <path d="M${xe} ${y(tp)}H270" stroke="var(--up)" stroke-dasharray="5 4"/><path d="M${xe} ${y(sl)}H270" stroke="var(--dn)" stroke-dasharray="2 4"/>
+    ${S.map(a=>`<path d="M${xe} ${y(a.v)}H270" stroke="var(--${a.k})" stroke-dasharray="${a.h}"/>`).join('')}
     <path d="M${x0} ${y(o)}H${Math.max(xe,x0+3)}" stroke="var(--${col(p.order.side)})" stroke-width="4" stroke-linecap="round"/>
     <path d="M${P.map(([t,v])=>x(t).toFixed(1)+' '+y(v).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
     <circle cx="${xe}" cy="${y(0)}" r="5" fill="var(--blue)"/>${live?'':`<rect x="${x((p.end-p.t)/1000)-4.5}" y="${y(p.out-p.en)-4.5}" width="9" height="9" fill="var(--${p.usd>0?'up':'dn'})"/>`}
@@ -108,33 +113,120 @@ function draw(){
   put('state',state+(error?'<br>'+esc(error):''));
   if(p&&c){
     const left=RULE.hold-(c.t-p.t);let P='';try{P=chart(p,path({...p,end:c.t}),true)}catch{}
-    put('open',`<div class="pa-open" style="--side:var(--${col(p.side)})"><h3><b class="${col(p.side)}">${name(p.side)} 0.1 lot</b><span class="${tone(w)}">${usd(w)}</span></h3><div class="kv">${[['Opened at',px(p.en)],['Price now',px(p.side>0?c.bb:c.ba)],['Stop',px(p.sl)],['Target',px(p.tp)]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>${P}<p class="sm dim">A big ${p.order.side>0?'buy':'sell'} order of ${fmtQ(p.order.oz)} oz had waited ${span(p.t-p.order.t0)} at ${f2(p.order.p)} when the price came close. Closes by itself in ${span(left)} at the latest.</p></div>`);
+    put('open',`<div class="pa-open" style="--side:var(--${col(p.side)})"><h3><b class="${col(p.side)}">${name(p.side)} 0.1 lot</b><span class="${tone(w)}">${usd(w)}</span></h3><div class="kv">${[['Opened at',px(p.en)],['Price now',px(p.side>0?c.bb:c.ba)],['Stop',lvl(p.sl)],['Target',lvl(p.tp)]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>${P}<div class="row"><button class="btn g" id="pa-mod"${mine?'':' disabled'}>Change stop and target</button></div><p class="sm dim">A big ${p.order.side>0?'buy':'sell'} order of ${fmtQ(p.order.oz)} oz had waited ${span(p.t-p.order.t0)} at ${f2(p.order.p)} when the price came close. Closes by itself in ${span(left)} at the latest.</p></div>`);
   }else put('open','');
+  setup();live(c);
   const N=!p&&c&&engine.liq?ac.next(engine.liq.segs,c):[];
   put('next',p?'':`<h2>Orders it is looking at</h2>${N.length?N.map(({s,g,age})=>`<div class="tl"><time>${span(age)}</time><i class="dm ${col(s.side)}"></i><span><b>${s.side>0?'Buy':'Sell'} ${fmtQ(s.q)} oz at ${f2(s.p)}</b><em>${age<d.wait?`Must wait ${span(d.wait-age)} more`:g<=.5?'Was already close, so it is not used':`Ready. ${name(-s.side)} when the price comes ${f2(g-.5)} closer`}</em></span><u>${f2(g)}</u></div>`).join('')+'<p class="dim sm">Left: how long it has waited. Right: how far away the price is.</p>':'<p class="dim">No big order is near enough now.</p>'}`);
   put('list',d.trades.length?`<h2>Trades</h2>${curve(d)}${d.trades.slice(0,60).map(row).join('')}`:'<h2>Trades</h2><p class="dim">No trade yet. In the test there were about '+(d.wait?70:600)+' a day while gold was open.</p>');
   const b=$('#pa-reset');if(b){const on=Date.now()<sure;b.textContent=on?'Tap again to start again with $500':'Reset the account';b.dataset.sure=on?1:0;b.disabled=!mine}
 }
 function show(){
-  $('#page').innerHTML=`<div class="wrap pa"><h1>Paper account</h1><div class="pa-top" id="pa-top"></div><p id="pa-state"></p><div id="pa-open"></div><div id="pa-next"></div><div id="pa-list"></div>
+  $('#page').innerHTML=`<div class="wrap pa"><h1>Paper account</h1><div class="pa-top" id="pa-top"></div><p id="pa-state"></p><div id="pa-open"></div>
+    <h2>Stop loss and take profit, in points</h2><div class="pa-set">${pts('sl','Stop loss')}${pts('tp','Take profit')}<p class="pa-say" id="pa-say"></p></div><div id="pa-next"></div><div id="pa-list"></div>
     <h2>The rule</h2><p>The price is within 0.50 of a big order for the first time. Then it trades <b>through</b> the order: a sell order above gives BUY, a buy order below gives SELL.</p>
     <p><b>No waiting:</b> it trades at once, also when the order shows up that close. <b>Wait 1 minute:</b> only orders that have already waited for 1 minute. Both accounts trade at the same time, each with its own $500.</p>
-    <p>Size 0.1 lot (10 ounces). Target 2.00, that is $20. Stop 1.00, that is $10. Closed after 30 minutes at the latest. One trade at a time. The gap between buy and sell price is paid, and $0.70 fee for each trade.</p>
-    <p class="note">Pretend money only. Nothing is sent to your broker. On four recorded days, “No waiting” lost about $2.80 a trade and “Wait 1 minute” made about $0.90 a trade. The second was the best of about 90 that were tried, and that can be luck. ATLAS must be open to start a trade. If you leave while a trade is open, it is finished with the real prices of that time.</p>
+    <p>Size 0.1 lot (10 ounces). Stop loss and take profit are the points you set above. 100 points are 1.00 in price, that is $10. Fast gold can jump over the stop, then you lose more. Closed after 30 minutes at the latest. One trade at a time. The gap between buy and sell price is paid, and $0.70 fee for each trade.</p>
+    <p class="note">Pretend money only. Nothing is sent to your broker. On four recorded days, “No waiting” lost about $2.80 a trade and “Wait 1 minute” made about $0.90 a trade, both with a stop of 100 and a target of 200 points. The second was the best of about 90 that were tried, and that can be luck. ATLAS must be open to start a trade. If you leave while a trade is open, it is finished with the real prices of that time.</p>
     <div class="row"><button class="btn" id="pa-reset">Reset the account</button></div></div>`;
   $('#page').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.id==='pa-reset'&&mine){if(Date.now()<sure){sure=0;ac.reset();save(true);app.toast('This paper account starts again with $500.')}else sure=Date.now()+4000;return draw()}
-    if(b.dataset.w){w0=+b.dataset.w;sure=0;ac=all2.find(a=>a.d.wait===w0)||ac;try{localStorage.setItem('atlas.account.view',w0)}catch{}return draw()}
+    if(b.dataset.w){take();pend=null;w0=+b.dataset.w;sure=0;ac=all2.find(a=>a.d.wait===w0)||ac;try{localStorage.setItem('atlas.account.view',w0)}catch{}return draw()}
+    if(b.id==='pa-mod')return change2();
+    if(b.dataset.by)return by(b.dataset.k,+b.dataset.by);
     if(b.dataset.t)story(+b.dataset.t);
   };
-  draw();
+  $('#page').oninput=e=>{const k=e.target.dataset?.pt;if(k)plan(1500)};
+  $('#page').onchange=e=>{if(e.target.dataset?.pt)take()};
+  take();draw();
+}
+
+// ---------- stop loss and take profit in points ----------
+const pts=(k,n)=>`<div class="pa-pt"><b>${n}</b><button class="btn" data-by="-10" data-k="${k}" aria-label="${n}: 10 points less">−</button><input data-pt="${k}" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="${n} in points"><button class="btn" data-by="10" data-k="${k}" aria-label="${n}: 10 points more">+</button></div><p class="pa-say" data-say="${k}"></p>`;
+const toNum=x=>{const t=x.trim().replace('−','-');return /^-?\d{1,5}$/.test(t)?+t:NaN};
+let pend=null,timer=0; // numbers that are typed but not saved yet
+const box=k=>$(`#page input[data-pt="${k}"]`);
+const tell=(k,v)=>!okPts(v)?[`Write ${LIMIT.min} to ${LIMIT.max}, or 0 for none.`,1]:v===0?[k==='sl'?'No stop loss. A trade can then lose a lot.':'No take profit.',0]:[`${f2(v/100)} in price: ${usd((k==='sl'?-1:1)*v/100*MONEY.oz-MONEY.fee*MONEY.oz)} with the fee`,0];
+function hint(){for(const k of['sl','tp']){const x=box(k),q=$(`#page [data-say="${k}"]`);if(!x||!q)continue;const [t,bad]=tell(k,toNum(x.value));if(q.textContent!==t)q.textContent=t;q.classList.toggle('bad',!!bad)}}
+// Shows what is saved, but never while the owner is typing.
+function setup(){
+  const a=box('sl'),b=box('tp');if(!a||!b)return;
+  if(!pend){for(const [x,v] of[[a,ac.d.set.sl],[b,ac.d.set.tp]])if(x.value!==String(v))x.value=v;hint()}
+  for(const x of $('#page').querySelectorAll('.pa-set input,.pa-set button'))x.disabled=!mine;
+  const q=$('#pa-say'),t=pend?'Saving…':`Points like in MT5: 100 points are 1.00 in price, $10 with 0.1 lot. ${ac.d.open?'This is for the next trades. The open trade has its own button above.':'For the next trades of this account.'}`;
+  if(q.textContent!==t)q.textContent=t;
+}
+function plan(ms){pend={a:ac,sl:toNum(box('sl').value),tp:toNum(box('tp').value)};clearTimeout(timer);timer=setTimeout(take,ms);hint()}
+function take(){
+  clearTimeout(timer);const n=pend;if(!n)return;
+  if(!mine||!all2.includes(n.a)){pend=null;return}
+  if(!okPts(n.sl)||!okPts(n.tp)){if(!box('sl'))pend=null;return} // stays open until the number is right
+  pend=null;const was=n.a.d.set;n.a.points(n.sl,n.tp);
+  if(was.sl!==n.sl||was.tp!==n.tp){save(true);app.toast(`Next trades: stop ${n.sl||'none'}, target ${n.tp||'none'}${n.sl||n.tp?' points':''}`)}
+  if(box('sl'))draw();
+}
+function by(k,n){
+  const x=box(k),v=toNum(x.value);let w=Number.isNaN(v)?ac.d.set[k]:v+n;
+  if(w>0&&w<LIMIT.min)w=n<0?0:LIMIT.min; // 0 is “none”, the smallest number is 20
+  x.value=Math.max(0,Math.min(LIMIT.max,w));plan(700);
+}
+// The open trade: the same two numbers, counted from the price where it opened.
+let mod=null;
+const price=(p,k)=>mod[k]===null?null:p.en+(k==='sl'?-1:1)*p.side*mod[k];
+function change2(){
+  const p=ac.d.open;if(!p||!mine)return;
+  mod={a:ac,id:p.id,sl:p.sl===null?null:(p.en-p.sl)*p.side,tp:p.tp===null?null:(p.tp-p.en)*p.side};
+  app.sheet(`<div class="pa-sheet" id="pa-m"><h1 class="${col(p.side)}">${name(p.side)} 0.1 lot at ${px(p.en)}</h1><p id="pm-now"></p>
+    <h2>Stop loss and take profit, in points</h2>
+    ${pts('sl','Stop loss')}<div class="row"><button class="chip" data-set="sl" data-to="0">Stop at my price</button><button class="chip" data-set="sl" data-to="">No stop</button></div>
+    ${pts('tp','Take profit')}<div class="row"><button class="chip" data-set="tp" data-to="">No target</button></div>
+    <p class="dim sm">Points are counted from ${px(p.en)}, where the trade opened. A stop below 0 keeps a profit.</p><p class="pa-say bad" id="pm-bad"></p><div class="row"><button class="btn p g" id="pm-ok">Save</button></div></div>`,s=>{
+    s.onclick=e=>{
+      const b=e.target.closest('button');if(!b||!mod)return;
+      if(b.id==='pm-ok')return send();
+      const k=b.dataset.set||b.dataset.k;if(!k)return;
+      if(b.dataset.set)mod[k]=b.dataset.to===''?null:+b.dataset.to;
+      else mod[k]=Number.isInteger(mod[k])?Math.max(-LIMIT.max,Math.min(LIMIT.max,mod[k]+ +b.dataset.by)):ac.d.set[k]||RULE[k];
+      s.querySelector(`input[data-pt="${k}"]`).value=mod[k]===null?'none':num(mod[k]);live(engine.heat.a.at(-1));
+    };
+    s.oninput=e=>{const k=e.target.dataset.pt;if(k){mod[k]=toNum(e.target.value);live(engine.heat.a.at(-1))}};
+    for(const k of['sl','tp'])s.querySelector(`input[data-pt="${k}"]`).value=mod[k]===null?'none':num(mod[k]);
+  });
+  live(engine.heat.a.at(-1));
+}
+const BAD={gone:'This trade is already closed.',wait:'Waiting for the live price…'};
+// What is wrong with the numbers in the sheet now, or ''.
+function wrong(p,c){
+  if(!p||p.id!==mod.id||mod.a!==ac)return BAD.gone;
+  if(!c||ac.waiting||engine.stale||app.hold)return BAD.wait;
+  const x=p.side>0?c.bb:c.ba,sl=price(p,'sl'),tp=price(p,'tp'),up=p.side>0;
+  if(Number.isNaN(sl)||Number.isNaN(tp))return 'Write a whole number.';
+  if(sl!==null&&(x-sl)*p.side<=0)return `The price is already there. The stop must be ${up?'below':'above'} ${px(x)}.`;
+  if(tp!==null&&(tp-x)*p.side<=0)return `The price is already there. The target must be ${up?'above':'below'} ${px(x)}.`;
+  return '';
+}
+function live(c){
+  const m=$('#pa-m');if(!m||!mod)return;
+  const p=ac.d.open,bad=wrong(p,c),T=(id,t)=>{const q=m.querySelector(id);if(q.textContent!==t)q.textContent=t};
+  T('#pm-bad',bad);m.querySelector('#pm-ok').disabled=!!bad;
+  if(bad===BAD.gone){const t=ac.d.trades.find(x=>x.id===mod.id);T('#pm-now',t?`It ${WHY[t.why]}: ${usd(t.usd)}.`:'');return}
+  T('#pm-now',`Price now ${px(p.side>0?c.bb:c.ba)} · ${usd(ac.worth(c))}`);
+  for(const k of['sl','tp']){const v=price(p,k);T(`[data-say="${k}"]`,v===null?(k==='sl'?'No stop loss. This trade can then lose a lot.':'No take profit.'):Number.isNaN(v)?'Write a whole number.':`At ${px(v)}: ${usd(money(p,v))} with the fee`)}
+}
+function send(){
+  const p=ac.d.open,c=engine.heat.a.at(-1);
+  if(!mine||wrong(p,c))return live(c);
+  const no=mod.a.modify(mod.id,price(p,'sl'),price(p,'tp'),c);
+  if(no){live(c);return}
+  save(true);mod=null;app.close();app.toast(`Open trade changed: stop ${lvl(p.sl)}, target ${lvl(p.tp)}`);draw();
 }
 function story(id){
   const t=ac.d.trades.find(x=>x.id===id);if(!t)return;
   app.sheet(`<div class="pa-sheet"><h1 class="${col(t.side)}">${name(t.side)} 0.1 lot · <span class="${tone(t.usd)}">${usd(t.usd)}</span></h1>${chart(t,t.path)||''}
     <p>A big ${t.order.side>0?'buy':'sell'} order of ${fmtQ(t.order.oz)} oz had waited ${span(t.t-t.order.t0)} at ${f2(t.order.p)}. The price came within ${f2(Math.max(0,t.away)/100)}, so it opened a ${name(t.side)} at ${px(t.en)} (${app.tm(t.t,1)}).</p>
     <p>It ${WHY[t.why]} at ${px(t.out)} after ${span(t.end-t.t)} (${app.tm(t.end,1)}). The price moved ${f2(Math.abs(t.move))} ${t.move>=0?'your way':'against you'}: ${usd(t.move*MONEY.oz)}, minus $${f2(MONEY.fee*MONEY.oz)} fee. The account was $${f2(t.balance)} after it.</p>
+    <p>Stop ${lvl(t.sl)}, target ${lvl(t.tp)}.${t.was?` You changed them ${t.was.length===1?'once':t.was.length+' times'} during the trade. At first: stop ${lvl(t.was[0][1])}, target ${lvl(t.was[0][2])}.`:''}</p>
     ${t.pause?`<p class="dim sm">ATLAS was closed for a part of this trade. ${t.unseen?'The prices of that time could not be loaded, so the result is not certain.':'The real trades of that time were used.'}</p>`:''}</div>`);
 }
 
