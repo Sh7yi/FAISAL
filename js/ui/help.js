@@ -25,15 +25,10 @@ const HELP={
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Only big orders that are still waiting. Deleted ones disappear by themselves.',rows:[
-  ['The box at the top','It always follows the price of now, also when you scroll back. Tap it to change how far it looks. The coloured dot shows which line it means.'],
-  ['↓ SELL','A big red order waits just above the price, at most 1.00 away. Red always means SELL.'],
-  ['↑ BUY','A big green order waits just below the price, at most 1.00 away. Green always means BUY.'],
-  ['WAIT','Big orders are close on both sides, or none is close, or the prices are too old.'],
-  ['Open paper SELL','A pretend trade that is open right now, with its time and start price. When the big arrow turns the other way, it is closed and a new one opens in the direction of the arrow. You can switch that off in Bot Terminal.'],
-  ['Mid','Nobody traded for a few seconds, or the price has already moved on. Then I use the middle between the best buyer and the best seller.'],
-  ['“Sell 20 oz gone” or “filled”','A sell order appeared near the price and was gone within three seconds: SELL. The same with a buy order: BUY. One is enough, and a filled one counts too. It stays on the screen for five seconds.'],
-  ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. Live levels appear on the next depth update. Tap the prices below the chart to see each level separately.'],
-  ['The line is gone','The size may have traded or been removed. Bot Terminal saves the ones near the price.'],
+  ['Red line above the price','Somebody wants to sell a lot of gold there. The price often slows down or turns around there.'],
+  ['Green line below the price','Somebody wants to buy a lot of gold there. The price often stops falling there for a moment.'],
+  ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. An order that has waited long is more serious than a new one.'],
+  ['The line is gone','The order was used up, or its owner took it away. You do not need it any more.'],
   ['Dotted part','The app was closed then. The same order was there before and after, so it is most likely still the same one.'],
   ['From left to right','Time. The right side is now. The white line is the price.'],
   ['Show all','Shows every waiting order, also the small and the deleted ones.']],
@@ -80,15 +75,7 @@ app.helpSheet=k=>{const h=HELP[k];if(!h)return;app.sheet(`<h1>How to read this p
 // Puts the line on a page. Chart pages get it above the chart, the live page under it, all others under the title.
 app.helpIn=k=>{if(!HELP[k])return;const p=$('#page');if(!p||app.foc||app.rp||$('.hp',p))return;const h=strip(k);
   if(k==='desk')$('.ds-title',p).insertAdjacentHTML('afterend',h);else if(k==='live'){const f=$('.mods>[data-mod=scalp]:first-child',p);f?f.insertAdjacentHTML('afterend',h):$('.mods',p)?.insertAdjacentHTML('afterbegin',h)}
-  else if(k==='heat'){
-    const c=$('.cw',p);if(!c)return;
-    p.insertAdjacentHTML('afterbegin','<div class="hp near-strip"><button id="near-orders" aria-label="Near price · open Bot Terminal"></button><button data-help="heat" aria-label="How to read the heatmap">?</button></div>');
-    $('#near-orders',p).onclick=()=>app.go('terminal');
-    $('[data-help="heat"]',p).onclick=()=>app.helpSheet('heat');
-    c.style.height='calc(100% - 50px - var(--near-strip-height))';
-    app.pages.terminal.pulse();return;
-  }
-  else if(k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - 52px - ${$('.hp',p).offsetHeight}px)`}
+  else if(k==='heat'||k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - ${k==='heat'?50:52}px - ${$('.hp',p).offsetHeight}px)`}
   else if(k==='dom')p.insertAdjacentHTML('afterbegin',h);else if(k==='profile')$('#pi',p)?.insertAdjacentHTML('beforebegin',h);
   else if(k.startsWith('ask:'))$('#nt',p)?.insertAdjacentHTML('afterend',h);
   else{const t=$('.wrap .seg',p)||$('.wrap h1',p);t?.insertAdjacentHTML('afterend',h)}
