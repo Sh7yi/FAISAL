@@ -1,4 +1,4 @@
-import {Terminal,emptyLedger,sideName,horizons,sizes} from '../core/terminal.js';
+import {Terminal,emptyLedger,sideName,horizons,sizes,nearbyOrder,ranges,DEFAULT_RANGE} from '../core/terminal.js';
 import {VENUES} from '../core/feeds.js';
 import {isOpen} from '../core/market.js';
 
@@ -11,6 +11,21 @@ const life=ms=>Number.isFinite(ms)?Number((ms/1000).toFixed(3))+'s':'—';
 const tag=s=>`<b class="${tone(s)}">${sideName(s)}</b>`;
 const metric=(name,val,col='')=>`<div><small>${name}</small><b class="${col}">${val}</b></div>`;
 const timeText=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
+const arrow=s=>s===1?'↑ BUY':s===-1?'↓ SELL':'WAIT';
+const gapText=w=>fmt(w.dist)+(w.side>0?' below':' above');
+function direction(w,d,compact=false){
+  const side=w?.side,open=d.open;
+  const first=side?d.first[side]:d.first[-1]||d.first[1];
+  const state=open?'Paper '+sideName(open.side)+' open':d.paused?'Entries paused':
+    d.mode==='visible'?'Visible order mode':first?sideName(first.side)+' 1/2 removed':'0/2 removed';
+  const detail=side?fmt(w.p)+' · '+oz(w.oz)+' · '+life(w.ms):w?.reason||'Checking orders';
+  const sub=side?gapText(w):'Near price';
+  return `<div class="near-signal" data-side="${side||0}">
+    <strong>${arrow(side)}</strong>
+    <div><b>${detail}</b><small>${sub} · ${state}</small></div>
+    ${compact?'<span aria-hidden="true">›</span>':''}
+  </div>`;
+}
 const storageKey=v=>'terminal.v1.'+v;
 const archiveKey=v=>'terminal-log.v1.'+v;
 const icon=(i,c)=>`<svg class="bt-symbol" viewBox="0 0 32 32" style="color:var(--${c})" aria-hidden="true">
@@ -61,6 +76,15 @@ function layout(d){
       <div class="bt-run"><button id="bt-power"></button><div><small id="bt-state"></small><b id="bt-run-label"></b><span id="bt-clock"></span></div></div>
       <div class="bt-totals" id="bt-totals"></div>
     </section>
+    <section class="bt-panel bt-near">
+      <h2>Near price <button data-to="heat">Heatmap ›</button></h2>
+      <div id="bt-direction"></div>
+      <div class="bt-options">
+        <label>Max distance<select id="bt-range">${options(ranges,d.range||DEFAULT_RANGE,x=>fmt(x)+(x===5?' · original':''))}</select></label>
+        <label>Paper entry<select id="bt-mode">${options(['pair','visible'],d.mode||'pair',x=>x==='pair'?'Two removals':'Visible order')}</select></label>
+      </div>
+      <p id="bt-rule"></p>
+    </section>
     <div class="bt-columns">
       <aside class="bt-panel bt-steps"><h2>Six checks <span>3s flow</span></h2><div id="bt-checks"></div></aside>
       <div class="bt-main">
@@ -87,9 +111,9 @@ function layout(d){
               <label>Time visible<select id="bt-ms">${options([0,1000,2000,2500],d.minMs,v=>v?life(v)+' – 3s':'Up to 3s')}</select></label>
             </div>
             <label class="bt-flag"><input type="checkbox" id="bt-alerts" ${d.alerts?'checked':''}>Show first removal and paper entry / exit alerts</label>
-            <p>Watch for added size within 5 price units of the midpoint. Count it when the level returns to its earlier size within 3 seconds. The next increase must start after the first disappears. The price can differ. Each side keeps its own count.</p>
+            <p>The distance limit applies to both checks. The visible signal uses the nearest large heatmap level on each side after 10 seconds. Two nearby sides give WAIT. The removal scanner tracks new size before it can appear as a standing line. It checks distance at appearance and removal. The original 5.00 scanner uses the midpoint. Count it when the level returns to its earlier size within 3 seconds. The next increase must start after the first disappears. The price can differ. Each side keeps its own count.</p>
             <p>We wait 0.4 seconds for late trade reports. Possible fills, overlapping bursts and levels that leave the visible book are excluded. These are estimates from grouped sizes. The feed cannot identify a trader or prove a cancellation.</p>
-            <p>At 2 of 2, a paper sell uses the bid and a paper buy uses the ask. One position at a time. Size is capped at 0.5% of balance at the stop and 1× exposure. A price gap as large as the stop blocks entry. No time exit. The other ATLAS strategies do not vote on this test.</p>
+            <p>A paper sell uses the bid and a paper buy uses the ask. One position at a time. Size is capped at 0.5% of balance at the stop and 1× exposure. A price gap as large as the stop blocks entry. No time exit. The other ATLAS strategies do not vote on this test. A direction describes displayed liquidity and can be wrong.</p>
             <p>Only runs with ATLAS visible and connected during gold hours. After a gap, an open position is marked uncertain and checked against the next observed quote. Exchange prices may differ from broker XAUUSD. No fees, real orders or guaranteed fills.</p>
           </details>
         </section>
@@ -100,7 +124,7 @@ function layout(d){
         </section>
       </div>
       <section class="bt-panel bt-ledger"><h2>Activity log <button id="bt-export">Export CSV ↓</button></h2>
-        <div id="bt-tabs" class="bt-tabs"><button data-log="pairs">Removals</button><button data-log="trades">Paper trades</button><button data-log="all">All events</button></div>
+        <div id="bt-tabs" class="bt-tabs"><button data-log="pairs">Signals</button><button data-log="trades">Paper trades</button><button data-log="all">All events</button></div>
         <div id="bt-log"></div><p id="bt-tail"></p>
       </section>
     </div>
@@ -121,7 +145,7 @@ function stageList(bot,status,tm){
   return entries.map(([title,c,label,info],i)=>`<div class="bt-stage">${icon(i,c)}<div><div class="bt-stage-title"><b>${title}</b><small style="color:var(--${c})">${label}</small></div><span>${info}</span></div></div>`).join('');
 }
 function pairCard(d,s,tm){
-  const f=d.first[s],p=d.open?.side===s?d.open:null;
+  const f=d.first[s],p=d.open?.side===s&&d.open.source!=='visible'?d.open:null;
   const count=f?1:p?2:0,col=s>0?'up':'dn';
   return `<div style="--side:var(--${col})"><div>${tag(s)}<b>${count} / 2</b></div>
     <div class="bt-track"><i class="${count?'lit':''}"></i><i class="${count===2?'lit':''}"></i></div>
@@ -137,7 +161,7 @@ function position(bot,tm){
     <div class="bt-trade-grid">${metric('Entry',fmt(p.entry))}${metric(d.open?'Exit quote':'Exit',fmt(close))}
     ${metric('SL',fmt(p.sl),'dn')}${metric('TP',fmt(p.tp),'up')}
     ${metric('Size',oz(p.qty))}${metric('Slippage / oz',signed(p.slip))}</div>
-    <p>Removals #${p.first} + #${p.id} · ${tm(p.t)}${d.open?'':' · '+p.reason+' '+tm(p.end)}</p>
+    <p>${p.source==='visible'?'Visible order at '+fmt(p.p)+' · '+gapText(p):'Removals #'+p.first+' + #'+p.id} · ${tm(p.t)}${d.open?'':' · '+p.reason+' '+tm(p.end)}</p>
     ${p.gap?'<p class="bt-warn">Data gap · exit path uncertain</p>':''}`;
 }
 function result(d,sec){
@@ -158,7 +182,7 @@ function logRow(r,tm,esc){
 
 export function terminalPage(app,prefsPreserved=true){
   let engine,bot,root,venue,started=0,sec=10,tab='pairs',owner=false,release,acquiring=false;
-  let status='',savedAt=0,error='',lastInfo=0,seen=-1;
+  let near=null,status='',savedAt=0,error='',lastInfo=0,seen=-1;
   const tm=t=>app.tm(t,1);
   const el=id=>root?.querySelector('#bt-'+id);
   const put=(id,html)=>{
@@ -173,7 +197,7 @@ export function terminalPage(app,prefsPreserved=true){
   }
   function alert(r){
     if(document.hidden||app.rp||app.hold)return;
-    if(r.kind==='FIRST'&&(Date.now()-lastInfo<5000||bot.d.open))return;
+    if(r.kind==='FIRST'&&(bot.d.mode==='visible'||Date.now()-lastInfo<5000||bot.d.open))return;
     lastInfo=Date.now();
     const msg=r.kind==='FIRST'?`${sideName(r.side)} size removed · 1 of 2 · ${life(r.ms)}`:
       r.kind==='ENTER'?`Paper ${sideName(r.side)} opened · ${fmt(r.entry)} · SL ${fmt(r.sl)} · TP ${fmt(r.tp)}`:
@@ -191,6 +215,7 @@ export function terminalPage(app,prefsPreserved=true){
       if(root?.isConnected){
         const d=bot.d;
         el('sl').value=fmt(d.sl);el('tp').value=fmt(d.tp);
+        el('range').value=d.range;el('mode').value=d.mode;
         el('size').value=d.min;el('ms').value=d.minMs;el('alerts').checked=d.alerts;
       }
     }
@@ -209,7 +234,7 @@ export function terminalPage(app,prefsPreserved=true){
   function attach(e){
     if(engine===e)return;
     suspend('Changed market');
-    engine=e;venue=e.venue;
+    near=null;engine=e;venue=e.venue;
     bot=new Terminal();bot.d=app.ls.get(storageKey(venue))||emptyLedger();
     error='';seen=-1;acquire();
     e.on('trade',x=>{if(owner&&engine===e&&!app.rp&&!document.hidden)bot.trade(x)})
@@ -220,11 +245,14 @@ export function terminalPage(app,prefsPreserved=true){
         const b=e.book,why=block();
         if(why){if(bot.q)bot.interrupt(why,e.now);return}
         const {qualified,trades}=bot.d;
-        bot.quote({t:b.t,bid:b.bb/100,ask:b.ba/100,outside:(s,k)=>{
+        const last=e.last;
+        const delayed=bot.d.range!==5&&last&&Math.abs(b.t-last.t)>3500;
+        if(delayed)bot.scanner.reset();
+        bot.quote({t:b.t,bid:b.bb/100,ask:b.ba/100,last:last?.p,outside:(s,k)=>{
           // The deepest level can fall out of the feed without a cancellation.
           for(const price of (s>0?b.b:b.a).keys())if((price-k)*s<0)return false;
           return true;
-        }},updates);
+        }},delayed?[]:updates);
         if(qualified!==bot.d.qualified||trades!==bot.d.trades)save(true);
       });
   }
@@ -243,6 +271,12 @@ export function terminalPage(app,prefsPreserved=true){
   document.addEventListener('visibilitychange',()=>document.hidden?suspend('App hidden'):acquire());
   window.addEventListener('pagehide',()=>suspend('Page closed'));
   window.addEventListener('pageshow',acquire);
+  function heat(){
+    const btn=document.getElementById('near-orders');
+    if(!btn||!bot)return;
+    const html=direction(near,bot.d,true);
+    if(btn._html!==html){btn._html=html;btn.innerHTML=html}
+  }
   let retry=0;
   function pulse(){
     if(!app.e)return;
@@ -253,9 +287,15 @@ export function terminalPage(app,prefsPreserved=true){
     }
     status=block();
     if(status&&owner&&bot.q)bot.interrupt(status,engine.now);
-    save();
+    const previous=near?.wall;
+    near=status?{reason:status}:nearbyOrder(engine,bot.d.range);
+    if(previous!==near.wall&&app.ch)app.ch.dirty=true;
+    const seq=bot.d.seq;
+    if(near.side)bot.watch(near,engine.liq.act);
+    save(seq!==bot.d.seq);
+    heat();
     const d=bot.d,p=d.open,f=d.first[-1]||d.first[1];
-    const preview=p?'Paper '+sideName(p.side)+' open':f?sideName(f.side)+' · 1 of 2':'3s removals';
+    const preview=p?'Paper '+sideName(p.side)+' open':near?.side?arrow(near.side)+' · '+gapText(near):f?sideName(f.side)+' · 1 of 2':'3s removals';
     for(const a of document.querySelectorAll('.bt-jump')){
       const label='Bot Terminal · '+(app.rp?'Replay paused':preview)+' ›';
       if(a.textContent!==label)a.textContent=label;
@@ -268,7 +308,7 @@ export function terminalPage(app,prefsPreserved=true){
     const running=!status&&!d.paused;
     text('market',v.name+' · '+v.inst+' · '+v.unit);
     text('state',status||'Connected · '+v.name);
-    text('run-label',d.paused?'Entries paused':status?'Monitoring paused':'Watching for pairs');
+    text('run-label',d.paused?'Entries paused':status?'Monitoring paused':d.mode==='visible'?'Watching large orders':'Watching for pairs');
     text('clock',(owner?timeText(Date.now()-started)+' · ':'')+app.tzn());
     const power=el('power');
     power.setAttribute('aria-label',d.paused?'Resume paper entries':'Pause paper entries');
@@ -277,17 +317,23 @@ export function terminalPage(app,prefsPreserved=true){
     put('power',d.paused?'<svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg>':
       '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg>');
     for(const input of root.querySelectorAll('input,select,button[type="submit"],#bt-power'))input.disabled=!owner;
-    text('count',d.qualified+' counted');
     put('totals',metric('Paper balance',amount(d.balance))+metric('Closed',d.trades)+metric('Wins',d.wins,'up')+metric('Losses',d.losses,'dn'));
+    put('direction',direction(near,d));
+    const visible=d.mode==='visible';
+    const used=near?.wall&&d.walls?.[near.wall]==='entered';
+    const rule=visible?'One paper entry per visible level. '+(used?'This level already triggered.':near?.side?(bot.plan(near.side).blocked||''):'Both sides close means WAIT.'):
+      'Direction only. Paper entry needs two separate removals on the same side, each within 3s.';
+    text('rule',rule);
+    text('count',visible?'Tracking only':d.qualified+' counted');
     put('checks',stageList(bot,status,tm));
     put('pair',pairCard(d,-1,tm)+pairCard(d,1,tm));
     const watching=[...bot.scanner.active.values()].sort((a,b)=>b.oz-a.oz).slice(0,4);
     put('watching',status?app.esc(status)+(venue==='hyper'?' · Choose OKX, Bybit or Binance.':''):
       watching.map(a=>`<span>${tag(a.side)} ${oz(a.oz)} · ${life(Math.min(3000,Math.max(0,engine.now-a.start)))}</span>`).join('')||
-      `Watching ${oz(d.min)}+ · ${d.minMs?life(d.minMs)+' to ':'up to '}3s · within 5.00`);
+      `Watching ${oz(d.min)}+ · ${d.minMs?life(d.minMs)+' to ':'up to '}3s · within ${fmt(d.range||DEFAULT_RANGE)}`);
     const f=d.flashes.find(a=>a.decision!=='Filtered');
     put('latest',f?`<div>${tag(f.side)} removed · ${f.decision}</div><span>${app.full(f.t)} · ${oz(f.oz)} at ${fmt(f.p)} · ${life(f.ms)}</span>`:
-      '<div>Waiting for a first removal</div><span>Two separate appearances on the same side trigger one paper entry.</span>');
+      '<div>Waiting for a first removal</div><span>'+(visible?'Removals are recorded while visible orders trigger entries.':'Two separate appearances on the same side trigger one paper entry.')+'</span>');
     text('position-state',p?(status?'Open · delayed':'Open'):d.last?'Last closed':'Flat');
     put('position',position(bot,tm));el('close').hidden=!p;el('close').disabled=!!status||!q;
     text('gain',signed(d.balance-d.start)+' '+v.unit);
@@ -301,7 +347,7 @@ export function terminalPage(app,prefsPreserved=true){
     put('outcomes',result(d,sec));
     if(seen!==bot.rev){
       seen=bot.rev;
-      const rows=d.log.filter(r=>tab==='all'||(tab==='pairs'?['FIRST','PAIR','ENTER']:['ENTER','EXIT','GAP']).includes(r.kind)).slice(0,35);
+      const rows=d.log.filter(r=>tab==='all'||(tab==='pairs'?['FIRST','PAIR','ENTER','NEAR']:['ENTER','EXIT','GAP']).includes(r.kind)).slice(0,35);
       put('log',rows.map(r=>logRow(r,tm,app.esc)).join('')||'<p class="bt-empty">No matching events recorded yet.</p>');
     }
     text('tail',error||(!prefsPreserved&&'Could not back up settings on this device.')||`${d.seq} events · latest 35 matching rows from the last 200 · ${app.tzn()}`);
@@ -312,7 +358,7 @@ export function terminalPage(app,prefsPreserved=true){
     try{rows=await app.DB.range('kv',archiveKey(v),0,Number.MAX_SAFE_INTEGER)}catch{fail()}
     const list=[...new Map([...rows,...latest].map(r=>[r.n,r])).values()].sort((a,b)=>a.n-b.n);
     if(!list.length)return app.toast('No decisions to export yet.');
-    const keys=['n','t','kind','side','id','first','start','removed','ms','p','oz','entry','sl','tp','qty','risk','slip','exit','pnl','balance','gap','reason'];
+    const keys=['n','t','kind','side','id','first','start','removed','ms','p','oz','entry','sl','tp','qty','risk','slip','exit','pnl','balance','gap','source','range','dist','startDist','reference','wall','reason'];
     const cells=a=>a.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',');
     const csv=[cells(['venue','UTC',...keys]),...list.map(r=>cells([v,new Date(r.t).toISOString(),...keys.map(k=>k==='side'&&r.side?sideName(r.side):r[k])]))].join('\r\n');
     const link=document.createElement('a');
@@ -332,8 +378,8 @@ export function terminalPage(app,prefsPreserved=true){
     };
     root.onchange=ev=>{
       if(!owner)return;
-      const a=ev.target,k={'bt-ms':'minMs','bt-size':'min','bt-alerts':'alerts'}[a.id];
-      if(k){bot.configure(k,k==='alerts'?a.checked:+a.value,Date.now());save(true);render()}
+      const a=ev.target,k={'bt-mode':'mode','bt-range':'range','bt-ms':'minMs','bt-size':'min','bt-alerts':'alerts'}[a.id];
+      if(k){bot.configure(k,k==='alerts'?a.checked:k==='mode'?a.value:+a.value,Date.now());pulse();save(true);render()}
     };
     root.onclick=ev=>{
       const b=ev.target.closest('button');if(!b)return;
@@ -347,5 +393,5 @@ export function terminalPage(app,prefsPreserved=true){
     };
     render();
   }
-  return {show,attach,pulse,up:render,hide(){root=null}};
+  return {show,attach,pulse,heat,highlight:()=>app.rp?null:near?.wall,up:render,hide(){root=null}};
 }
