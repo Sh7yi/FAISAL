@@ -8,6 +8,7 @@ const keep=()=>{try{localStorage.setItem('atlas.studier',JSON.stringify(own))}ca
 let st=null,venue='',engine=null,loading=false,saved=0,rev=-1,open=null,error='';
 const f2=x=>x.toFixed(2),name=s=>s>0?'Buy':'Sell',col=s=>s>0?'up':'dn';
 const span=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<1?'under 1 s':s<90?s+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h'};
+const times=n=>n===1?'once':n+' times';
 const hn=h=>h<60?h+' s':h/60+' min';
 const way=m=>{const d=dir(m);return d===null?'not seen':d>0?'up '+f2(m):d<0?'down '+f2(-m):'stayed'};
 const tone=m=>({1:'up','-1':'dn'})[dir(m)]||'dim';
@@ -53,7 +54,7 @@ const gapT=(d,s)=>d<=.2?'at the price':f2(d)+(s>0?' below the price':' above the
 function short(r){
   const k=kind(r.fate);
   if(k==='open'){
-    const t=r.hits?`price came to it ${r.hits===1?'once':r.hits+' times'}`:r.near<1e8?'price came as close as '+f2(r.near):'';
+    const t=r.hits?`price came to it ${times(r.hits)}`:r.near<1e8?'price came as close as '+f2(r.near):'';
     return `Still waiting, ${span(st.lastT-r.t0)}${t?' · '+t:''}`;
   }
   const m=r.after[own.h],w=own.h in r.after?`then price ${dir(m)===null?'was not seen':dir(m)===0?'stayed':'went '+way(m)} in ${hn(own.h)}`:st.lastT<r.t1+own.h*1000?`${hn(own.h)} not over yet`:'loading the price after that';
@@ -130,7 +131,7 @@ function fill(id){
   const k=kind(r.fate),end=k==='open'?st.lastT:r.t1,L=[],li=(t,x)=>L.push(`<li><time>${t?app.tm(t,1):''}</time>${x}</li>`);
   li(r.t0,`${r.early?'It was already there when I started to watch':'It showed up'}: ${fmtQ(r.q0)} oz to ${r.side>0?'buy':'sell'} at ${f2(r.p)}. The price was ${f2(r.p0)}, so the order was ${gapT(Math.abs(r.d0),r.side)}.`);
   const move=`The price moved between ${f2(r.lo)} and ${f2(r.hi)}.`;
-  const reach=r.hits?`It came to the order ${r.hits===1?'once':r.hits+' times'}${r.past?' and went through it':k==='used'?'':r.on&&k==='open'?' and is there right now':' and turned back'}.`:r.near<1e8?`It came as close as ${f2(r.near)} and did not reach it.`:'';
+  const reach=r.hits?`It came to the order ${times(r.hits)}${r.past?' and went through it':k==='used'?'':r.on?k==='open'?' and is there right now':' and was still there when the order went away':' and turned back'}.`:r.near<1e8?`It came as close as ${f2(r.near)} and did not reach it.`:'';
   li(0,`${k==='open'?'It has been waiting for':'It waited for'} ${span(end-r.t0)}. ${move} ${reach}${r.qm>r.q0*1.2?` The order grew to ${fmtQ(r.qm)} oz.`:''}${r.hole?' ATLAS was closed for a part of this time.':''}`);
   if(k==='open')li(st.lastT,`<b>It is still there</b>, ${fmtQ(r.q)} oz now. Since it showed up, the price ${dir(r.now-r.p0)===0?'stayed about the same':`went <b class="${tone(r.now-r.p0)}">${way(r.now-r.p0)}</b>`}.`);
   else li(r.t1,k==='used'?`<b>It was filled.</b> Trades used up most of it${r.p1===null?'':`. The price was ${f2(r.p1)}`}.`:
@@ -139,7 +140,7 @@ function fill(id){
   const grid=cells.map(([n,m,ok,t])=>`<div><span>${n}</span><b class="${ok?tone(m):'dim'}">${ok?(dir(m)===null?'not seen':dir(m)===0?'same':(m>0?'↑ ':'↓ ')+f2(Math.abs(m))):t>st.lastT?'in '+span(t-st.lastT):'loading'}</b></div>`).join('');
   const S=st.same(r),g=S.filter(x=>kind(x.fate)==='gone').length,u=S.filter(x=>kind(x.fate)==='used').length,o=st.sum(S,x=>x.after[60]);
   const h=`<h1 class="${col(r.side)}">${name(r.side)} order at ${f2(r.p)}</h1>${chart(r)}<ul class="ps-story">${L.join('')}</ul><h2>${k==='open'?'What the price did after it showed up':'What the price did after it was gone'}</h2><div class="kv">${grid}</div>
-    <h2>This price before</h2><p>${S.length?`${S.length} other big order${S.length===1?' was':'s were'} at this price: ${g} removed, ${u} filled, ${S.length-g-u} still there.${o.n?` One minute after they were gone the price was higher ${o.up} times, lower ${o.down} times and the same ${o.same} times.`:''}`:'No other big order was at this price since I watch.'}</p>
+    <h2>This price before</h2><p>${S.length?`${S.length} other big order${S.length===1?' was':'s were'} at this price: ${g} removed, ${u} filled, ${S.length-g-u} still there.${o.n?` One minute after they were gone the price was higher ${times(o.up)}, lower ${times(o.down)} and the same ${times(o.same)}.`:''}`:'No other big order was at this price since I watch.'}</p>
     <p class="dim sm">One order can belong to many people, and I cannot see why it was removed.</p>`;
   if(box._h!==h){box._h=h;box.innerHTML=h}
 }
