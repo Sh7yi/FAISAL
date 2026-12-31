@@ -1,15 +1,16 @@
-// Page "Paper account": a pretend $500 account that trades 0.1 lot when a big order that stays is reached.
+// Page "Paper account": pretend $500 accounts that trade 0.1 lot when the price is close to a big order.
+// Two of them run side by side: one trades at once, one only after the order has waited for a minute.
 // It is added from outside like the price studier. It only reads the orders and prices of ATLAS,
 // has its own storage, and cannot reach a broker.
-import {Account,RULE,MONEY,at,margin} from '../core/account.js';
+import {Account,RULE,WAITS,MONEY,at,margin} from '../core/account.js';
 
 const app=window.ATLAS,{$,esc,fmtQ}=app;
-const key=v=>'atlas.account.v1.'+v,f2=x=>x.toFixed(2),px=c=>f2(c/100);
+const key=(v,w)=>'atlas.account.v1.'+v+(w?'':'.now'),f2=x=>x.toFixed(2),px=c=>f2(c/100);
 const usd=x=>(x<0?'−':x>0?'+':'')+'$'+f2(Math.abs(x)),tone=x=>x>0?'up':x<0?'dn':'dim';
 const name=s=>s>0?'BUY':'SELL',col=s=>s>0?'up':'dn';
 const span=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<90?s+' s':Math.round(s/60)+' min'};
 const WHY={target:'reached the target',stop:'hit the stop',time:'closed after 30 minutes'};
-let ac=null,venue='',engine=null,mine=false,release=null,asking=false,error='',sure=0,open=null,dirty=false,savedAt=0,drawnAt=0;
+let all2=[],w0=(()=>{try{return +localStorage.getItem('atlas.account.view')||0}catch{return 0}})(),ac=null,venue='',engine=null,mine=false,release=null,asking=false,error='',sure=0,open=null,dirty=false,savedAt=0,drawnAt=0;
 
 const css=document.createElement('style');
 css.textContent=`.pa-top{background:var(--panel);border-radius:12px;padding:14px;margin:10px 0}.pa-top .big{margin:2px 0 10px}.pa-top .kv{grid-template-columns:repeat(4,1fr)}
@@ -19,22 +20,23 @@ css.textContent=`.pa-top{background:var(--panel);border-radius:12px;padding:14px
 document.head.append(css);
 
 // ---------- account ----------
-const read=v=>{try{return JSON.parse(localStorage.getItem(key(v)))}catch{return null}};
+const read=(v,w)=>{try{return JSON.parse(localStorage.getItem(key(v,w)))}catch{return null}};
+const load=v=>{all2=WAITS.map(w=>new Account(read(v,w),w));ac=all2.find(a=>a.d.wait===w0)||all2[0]};
 function save(now){
-  if(!mine||!ac||(!dirty&&!now)||(!now&&Date.now()-savedAt<5000))return;
-  try{localStorage.setItem(key(venue),JSON.stringify(ac.d));dirty=false;savedAt=Date.now();error=''}
+  if(!mine||!all2.length||(!dirty&&!now)||(!now&&Date.now()-savedAt<5000))return;
+  try{for(const a of all2)localStorage.setItem(key(venue,a.d.wait),JSON.stringify(a.d));dirty=false;savedAt=Date.now();error=''}
   catch(x){error='The phone could not save the account: '+x.message}
 }
 // Only one open ATLAS may trade in one account.
 function own(){
   if(mine||asking||!venue)return;
-  const v=venue,go=()=>{ac=new Account(read(v));mine=true};
+  const v=venue,go=()=>{load(v);mine=true};
   if(!navigator.locks)return go();
   asking=true;
   navigator.locks.request('atlas.account.'+v,{ifAvailable:true},lock=>{if(!lock||v!==venue)return;go();return new Promise(r=>{release=r})}).catch(x=>{error=String(x)}).finally(()=>{asking=false});
 }
 function change(e){
-  save(true);release?.();release=null;mine=false;engine=e;venue=e.venue;ac=new Account(read(venue));open=null;own();
+  save(true);release?.();release=null;mine=false;engine=e;venue=e.venue;load(venue);open=null;own();
 }
 // A small line of the price around a trade, kept with the trade.
 function path(p){
@@ -48,20 +50,24 @@ function trade(){
     const e=app.e;
     if(!e?.venue)return;
     if(engine!==e){change(e);return}
-    if(!mine){own();if(!mine&&Date.now()-savedAt>2000){savedAt=Date.now();ac=new Account(read(venue))}return} // only shows what the other window does
+    if(!mine){own();if(!mine&&Date.now()-savedAt>2000){savedAt=Date.now();load(venue)}return} // only shows what the other window does
     const H=e.heat.a,l=H.at(-1);
     if(!e.liq||!l)return;
     // After a pause ATLAS marks the missing time as done when its real trades have been loaded.
-    const d=ac.d,q=d.open&&l.t-d.last>5000?e.gaps.filter(g=>g.why==='connection'&&g.to>d.last&&g.from<l.t):[];
-    const wait=e.liq.last<l.t; // ATLAS is just building its list of orders again
-    const got=ac.step(wait?[]:e.liq.segs,H,e.trades.a,q.length>0&&q.every(g=>g.ok));
+    const busy=e.liq.last<l.t; // ATLAS is just building its list of orders again
+    for(const a of all2)run(a,e,H,l,busy);
+  }catch(x){error='The paper account stopped for a moment: '+x.message}
+}
+function run(a,e,H,l,busy){
+    const d=a.d,tell=a===ac?m=>app.toast(m):()=>{}; // only the account you look at sends messages
+    const q=d.open&&l.t-d.last>5000?e.gaps.filter(g=>g.why==='connection'&&g.to>d.last&&g.from<l.t):[];
+    const got=a.step(busy?[]:e.liq.segs,H,e.trades.a,q.length>0&&q.every(g=>g.ok));
     for(const x of got){
       dirty=true;
-      if(x.type==='open'){const t=x.trade;app.toast(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${px(t.sl)} · target ${px(t.tp)}`)}
-      if(x.type==='close'){const t=x.trade;try{t.path=path(t)}catch{}d.trades.slice(30).forEach(r=>{delete r.path});app.toast(`Paper ${name(t.side)} ${WHY[t.why]} · ${usd(t.usd)} · account $${f2(d.balance)}`)}
+      if(x.type==='open'){const t=x.trade;tell(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${px(t.sl)} · target ${px(t.tp)}`)}
+      if(x.type==='close'){const t=x.trade;try{t.path=path(t)}catch{}d.trades.slice(30).forEach(r=>{delete r.path});tell(`Paper ${name(t.side)} ${WHY[t.why]} · ${usd(t.usd)} · account $${f2(d.balance)}`)}
     }
     if(got.length)save(true);else if(d.open){dirty=true;save()} // the last seen second is needed after a pause
-  }catch(x){error='The paper account stopped for a moment: '+x.message}
 }
 function tick(){
   trade();
@@ -97,27 +103,29 @@ function draw(){
   const put=(id,h)=>{const x=$('#pa-'+id);if(x&&x._h!==h){x._h=h;x.innerHTML=h}};
   if(!ac||!engine)return;
   const d=ac.d,c=engine.heat.a.at(-1),p=d.open,s=ac.sum(),w=ac.worth(c),need=c?margin(c.ba/100):0;
-  put('top',`<div class="dim sm">Paper account · ${app.V().name}</div><div class="big">$${f2(d.balance+w)}</div><div class="kv">${[['Result',usd(s.usd),tone(s.usd)],['Trades',s.n,''],['Won',s.won,'up'],['Lost',s.lost,'dn']].map(([n,v,k])=>`<div><span>${n}</span><b class="${k}">${v}</b></div>`).join('')}</div>`);
-  const state=app.rp?'The replay is on. The account only follows the live market.':app.hold?'Real gold is closed. No new trades until it opens.':!mine?'ATLAS is open in another window. The account trades there.':engine.stale||!c?'Waiting for live orders…':ac.waiting?'Loading the price of the time ATLAS was closed…':d.balance<need?`The account is too small for 0.1 lot now ($${f2(need)} is needed).`:p?'A trade is open. No second one is opened.':d.next?'Now! Opening a trade…':'Watching. It trades by itself when the price does it.';
+  put('top',`<div class="ps-bar pa-way">${all2.map(a=>`<button class="chip${a===ac?' on':''}" data-w="${a.d.wait}">${a.d.wait?'Wait 1 minute':'No waiting'} · $${f2(a.d.balance+a.worth(c))}</button>`).join('')}</div><div class="dim sm">Paper account · ${app.V().name} · ${d.wait?'orders that waited 1 minute':'trades at once'}</div><div class="big">$${f2(d.balance+w)}</div><div class="kv">${[['Result',usd(s.usd),tone(s.usd)],['Trades',s.n,''],['Won',s.won,'up'],['Lost',s.lost,'dn']].map(([n,v,k])=>`<div><span>${n}</span><b class="${k}">${v}</b></div>`).join('')}</div>`);
+  const state=app.rp?'The replay is on. The account only follows the live market.':app.hold?'Real gold is closed. No new trades until it opens.':!mine?'ATLAS is open in another window. The account trades there.':engine.stale||!c?'Waiting for live orders…':ac.waiting?'Loading the price of the time ATLAS was closed…':d.balance<need?`The account is too small for 0.1 lot now. It needs $${f2(need)}. Tap “Reset the account” to start again with $500.`:p?'A trade is open. No second one is opened.':d.next?'Now! Opening a trade…':'Watching. It trades by itself when the price does it.';
   put('state',state+(error?'<br>'+esc(error):''));
   if(p&&c){
     const left=RULE.hold-(c.t-p.t);let P='';try{P=chart(p,path({...p,end:c.t}),true)}catch{}
     put('open',`<div class="pa-open" style="--side:var(--${col(p.side)})"><h3><b class="${col(p.side)}">${name(p.side)} 0.1 lot</b><span class="${tone(w)}">${usd(w)}</span></h3><div class="kv">${[['Opened at',px(p.en)],['Price now',px(p.side>0?c.bb:c.ba)],['Stop',px(p.sl)],['Target',px(p.tp)]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>${P}<p class="sm dim">A big ${p.order.side>0?'buy':'sell'} order of ${fmtQ(p.order.oz)} oz had waited ${span(p.t-p.order.t0)} at ${f2(p.order.p)} when the price came close. Closes by itself in ${span(left)} at the latest.</p></div>`);
   }else put('open','');
   const N=!p&&c&&engine.liq?ac.next(engine.liq.segs,c):[];
-  put('next',p?'':`<h2>Orders it is looking at</h2>${N.length?N.map(({s,g,age})=>`<div class="tl"><time>${span(age)}</time><i class="dm ${col(s.side)}"></i><span><b>${s.side>0?'Buy':'Sell'} ${fmtQ(s.q)} oz at ${f2(s.p)}</b><em>${age<RULE.wait?`Must wait ${span(RULE.wait-age)} more`:g<=.5?'Was already close, so it is not used':`Ready. ${name(-s.side)} when the price comes ${f2(g-.5)} closer`}</em></span><u>${f2(g)}</u></div>`).join('')+'<p class="dim sm">Left: how long it has waited. Right: how far away the price is.</p>':'<p class="dim">No big order is near enough now.</p>'}`);
-  put('list',d.trades.length?`<h2>Trades</h2>${curve(d)}${d.trades.slice(0,60).map(row).join('')}`:'<h2>Trades</h2><p class="dim">No trade yet. In the test there were about 70 a day while gold was open.</p>');
+  put('next',p?'':`<h2>Orders it is looking at</h2>${N.length?N.map(({s,g,age})=>`<div class="tl"><time>${span(age)}</time><i class="dm ${col(s.side)}"></i><span><b>${s.side>0?'Buy':'Sell'} ${fmtQ(s.q)} oz at ${f2(s.p)}</b><em>${age<d.wait?`Must wait ${span(d.wait-age)} more`:g<=.5?'Was already close, so it is not used':`Ready. ${name(-s.side)} when the price comes ${f2(g-.5)} closer`}</em></span><u>${f2(g)}</u></div>`).join('')+'<p class="dim sm">Left: how long it has waited. Right: how far away the price is.</p>':'<p class="dim">No big order is near enough now.</p>'}`);
+  put('list',d.trades.length?`<h2>Trades</h2>${curve(d)}${d.trades.slice(0,60).map(row).join('')}`:'<h2>Trades</h2><p class="dim">No trade yet. In the test there were about '+(d.wait?70:600)+' a day while gold was open.</p>');
   const b=$('#pa-reset');if(b){const on=Date.now()<sure;b.textContent=on?'Tap again to start again with $500':'Reset the account';b.dataset.sure=on?1:0;b.disabled=!mine}
 }
 function show(){
   $('#page').innerHTML=`<div class="wrap pa"><h1>Paper account</h1><div class="pa-top" id="pa-top"></div><p id="pa-state"></p><div id="pa-open"></div><div id="pa-next"></div><div id="pa-list"></div>
-    <h2>The rule</h2><p>A big order has waited for 1 minute. The price comes within 0.50 of it for the first time. Then it trades <b>through</b> the order: a sell order above gives BUY, a buy order below gives SELL.</p>
+    <h2>The rule</h2><p>The price is within 0.50 of a big order for the first time. Then it trades <b>through</b> the order: a sell order above gives BUY, a buy order below gives SELL.</p>
+    <p><b>No waiting:</b> it trades at once, also when the order shows up that close. <b>Wait 1 minute:</b> only orders that have already waited for 1 minute. Both accounts trade at the same time, each with its own $500.</p>
     <p>Size 0.1 lot (10 ounces). Target 2.00, that is $20. Stop 1.00, that is $10. Closed after 30 minutes at the latest. One trade at a time. The gap between buy and sell price is paid, and $0.70 fee for each trade.</p>
-    <p class="note">Pretend money only. Nothing is sent to your broker. The rule is not proven: it was the best of about 90 that were tried on four days, and that can be luck. ATLAS must be open to start a trade. If you leave while a trade is open, it is finished with the real prices of that time.</p>
+    <p class="note">Pretend money only. Nothing is sent to your broker. On four recorded days, “No waiting” lost about $2.80 a trade and “Wait 1 minute” made about $0.90 a trade. The second was the best of about 90 that were tried, and that can be luck. ATLAS must be open to start a trade. If you leave while a trade is open, it is finished with the real prices of that time.</p>
     <div class="row"><button class="btn" id="pa-reset">Reset the account</button></div></div>`;
   $('#page').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.id==='pa-reset'&&mine){if(Date.now()<sure){sure=0;ac.reset();save(true);app.toast('The paper account starts again with $500.')}else sure=Date.now()+4000;return draw()}
+    if(b.id==='pa-reset'&&mine){if(Date.now()<sure){sure=0;ac.reset();save(true);app.toast('This paper account starts again with $500.')}else sure=Date.now()+4000;return draw()}
+    if(b.dataset.w){w0=+b.dataset.w;sure=0;ac=all2.find(a=>a.d.wait===w0)||ac;try{localStorage.setItem('atlas.account.view',w0)}catch{}return draw()}
     if(b.dataset.t)story(+b.dataset.t);
   };
   draw();
@@ -134,4 +142,4 @@ app.pages.account={show,up(){}};
 const more=app.pages.more,all=more.show;
 more.show=function(){all.call(this);$('#page .tiles')?.insertAdjacentHTML('afterbegin','<button data-p="account"><b>Paper account</b><span>$500, 0.1 lot, trades by itself with pretend money</span></button>')};
 if(location.hash==='#account'||app.page==='more')app.route();
-app.account={get d(){return ac?.d},get error(){return error},get mine(){return mine}};
+app.account={get d(){return ac?.d},get both(){return all2.map(a=>a.d)},get error(){return error},get mine(){return mine}};

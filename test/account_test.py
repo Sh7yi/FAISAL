@@ -1,8 +1,8 @@
-# The page "Paper account" at phone size. Start `node test/mock.mjs 8123 100` first. The waiting time is shortened here only, inside the test page.
+# The page "Paper account" at phone size. Start `node test/mock.mjs 8123 100` first. Target and stop are smaller here only, inside the test page.
 import sys,asyncio
 from playwright.async_api import async_playwright
 src=open(__file__.replace('account_test','phone_test')).read(); exec(src[:src.index('R=[]\nasync def nolk')])
-R=[]; FAST="import('/js/core/account.js').then(m=>{m.RULE.wait=3000;m.RULE.near=80;m.RULE.tp=60;m.RULE.sl=50;return true})"
+R=[]; FAST="import('/js/core/account.js').then(m=>{m.RULE.near=80;m.RULE.tp=60;m.RULE.sl=50;return true})"
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
@@ -20,8 +20,8 @@ async def main():
             print('PASS' if R[-1][1] else 'FAIL',n,flush=True)
         g=await ctx(hash='more',fast=False)
         async def a():
-            x=await g.inner_text('#page'); await g.get_by_role('button',name='Paper account').tap(); await g.wait_for_timeout(1500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/pa_new.png'); return 'Paper account' in x and 'Price studier' in x and '$500.00' in y and 'Watching' in y and 'No trade yet' in y and await g.evaluate("ATLAS.account.mine")
-        await t('on the page “More”; a new account has $500 and watches',a)
+            x=await g.inner_text('#page'); await g.get_by_role('button',name='Paper account').tap(); await g.wait_for_timeout(1500); y=await g.inner_text('#page'); await g.screenshot(path='/tmp/e2e/pa_new.png'); return 'Paper account' in x and 'Price studier' in x and 'No waiting' in y and 'Wait 1 minute' in y and await g.evaluate("ATLAS.account.mine&&ATLAS.account.d.wait===0&&ATLAS.account.both.map(d=>d.start).join()==='500,500'")
+        await t('on the page “More”; two new accounts with $500, no waiting first',a)
         await g.evaluate(FAST)
         async def a():
             seen=False
@@ -33,6 +33,9 @@ async def main():
             d=await g.evaluate("ATLAS.account.d"); print('   ',[(q['side'],q['en'],q['out'],q['why'],q['usd']) for q in d['trades']],d['balance'],await g.evaluate("ATLAS.account.error")); s=sum(q['usd'] for q in d['trades'])
             return seen and len(d['trades'])>=2 and abs(d['balance']-500-s)<.005 and all(q['side']==-q['order']['side'] and abs(q['usd']-((q['out']-q['en'])*q['side']/10-.7))<.006 for q in d['trades']) and not await g.evaluate("ATLAS.account.error")
         await t('it opens and closes trades by itself, in the right direction, and the money adds up',a)
+        async def a():
+            await g.locator('[data-w="60000"]').tap(); await g.wait_for_timeout(700); x=await g.inner_text('#page'); d=await g.evaluate("ATLAS.account.both.map(d=>[d.wait,d.balance,d.trades.length])"); await g.screenshot(path='/tmp/e2e/pa_min.png'); w=await g.evaluate("ATLAS.account.d.wait"); await g.locator('[data-w="0"]').tap(); await g.wait_for_timeout(700); v=await g.evaluate("ATLAS.account.d.wait"); print('   ',d); return 'orders that waited 1 minute' in x and w==60000 and v==0 and d[0][2]>=2
+        await t('both accounts run side by side and can be looked at',a)
         async def a():
             # Every trade against the recorded buy and sell prices of that second.
             x=await g.evaluate("ATLAS.account.d.trades.filter(t=>!t.pause).map(t=>{const H=ATLAS.e.heat.a,a=H.find(c=>c.t===t.t),z=H.find(c=>c.t===t.end);return[a&&(t.side>0?a.ba:a.bb)===t.en,z&&(t.why==='target'?(t.side>0?z.bb>=t.out:z.ba<=t.out):(t.side>0?z.bb:z.ba)===t.out)]})"); print('   ',x); return len(x)>1 and all(q[0] and q[1] for q in x)
