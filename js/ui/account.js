@@ -3,7 +3,7 @@
 // It is added from outside like the price studier. It only reads the orders and prices of ATLAS,
 // has its own storage, and cannot reach a broker.
 // The number makes sure that the phone never mixes an old and a new file.
-import {Account,RULE,LIMIT,WAITS,MONEY,at,margin,money,okPts} from '../core/account.js?v=2';
+import {Account,RULE,LIMIT,WAITS,MONEY,at,margin,money,okPts,okOz} from '../core/account.js?v=3';
 
 const app=window.ATLAS,{$,esc,fmtQ}=app;
 const key=(v,w)=>'atlas.account.v1.'+v+(w?'':'.now'),f2=x=>x.toFixed(2),px=c=>f2(c/100);
@@ -20,6 +20,7 @@ css.textContent=`.pa-top{background:var(--panel);border-radius:12px;padding:14px
 .pa .tl,.pa-sheet .tl{grid-template-columns:62px 14px minmax(0,1fr) auto}.pa .tl em{white-space:normal}.pa-chart{width:100%;height:auto;display:block;background:var(--panel);border-radius:10px;margin:10px 0}
 .pa-set{background:var(--panel);border-radius:12px;padding:4px 14px 12px;margin:8px 0}.pa-set input{background:var(--bg)}
 .pa-pt{display:grid;grid-template-columns:minmax(0,1fr) 48px 84px 48px;gap:6px;align-items:center;margin-top:12px}.pa-pt b{font-size:15px}.pa-pt .btn{padding:0;font-size:22px;background:var(--panel2)}.pa-pt input{text-align:center;font-family:var(--mono);padding:0 4px}.pa-say{margin:5px 0 0;font-size:13px;color:var(--dim)}.pa-say.bad{color:var(--dn)}
+.pa .tl em.pa-sz,.pa-sz{display:block;padding-bottom:6px;background:linear-gradient(var(--c),var(--c)) 0 100%/var(--w) 3px no-repeat,linear-gradient(var(--panel2),var(--panel2)) 0 100%/100% 3px no-repeat}.pa-by{margin-top:8px}
 .pa .btn[data-sure="1"]{background:var(--dn);color:#fff}`;
 document.head.append(css);
 
@@ -68,7 +69,7 @@ function run(a,e,H,l,busy){
     const got=a.step(busy?[]:e.liq.segs,H,e.trades.a,q.length>0&&q.every(g=>g.ok));
     for(const x of got){
       dirty=true;
-      if(x.type==='open'){const t=x.trade;tell(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${lvl(t.sl)} · target ${lvl(t.tp)}`)}
+      if(x.type==='open'){const t=x.trade;t.order.x=+times(t.order.oz).toFixed(2);tell(`Paper ${name(t.side)} 0.1 lot at ${px(t.en)} · stop ${lvl(t.sl)} · target ${lvl(t.tp)}`)}
       if(x.type==='close'){const t=x.trade;try{t.path=path(t)}catch{}d.trades.slice(30).forEach(r=>{delete r.path});tell(`Paper ${name(t.side)} ${WHY[t.why]} · ${usd(t.usd)} · account $${f2(d.balance)}`)}
     }
     if(got.length)save(true);else if(d.open){dirty=true;save()} // the last seen second is needed after a pause
@@ -80,6 +81,30 @@ function tick(){
 setInterval(tick,250);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){take();save(true)}});
 addEventListener('pagehide',()=>{take();save(true)});
+
+// ---------- how big an order is ----------
+// The usual size is the middle one of all big orders of the last hour.
+let usualAt=0,usualOf=null,sizes=[];
+function usual(){
+  if(usualOf===engine&&Date.now()-usualAt<5000)return sizes;
+  const L=engine?.liq;usualAt=Date.now();usualOf=engine;
+  return sizes=L?L.segs.filter(s=>s.t1>L.last-36e5).map(s=>s.qm).sort((a,b)=>a-b):[];
+}
+const times=q=>{const a=usual();return a.length<20?0:q/a[a.length>>1]};
+const word=x=>x<.7?'smaller than usual':x<1.5?'usual size':x<2.5?'bigger than usual':'much bigger than usual';
+const cost=(q,p)=>{const v=q*p;return v>=1e6?`$${(v/1e6).toFixed(1)} million`:`$${(Math.round(v/1000)*1000).toLocaleString('en')}`};
+const big=(q,p,x)=>`${x?`${word(x)[0].toUpperCase()+word(x).slice(1)}, ${x.toFixed(1)}×. `:''}About ${cost(q,p)}`;
+const bar=(o,p,q,x)=>`<em class="pa-sz" style="--c:var(--${col(o)});--w:${x?Math.min(100,x/3*100).toFixed(0):0}%">${big(q,p,x)}</em>`;
+// Result of the trades for small, middle and large orders.
+function bySize(T){
+  const G=[['Under 50 oz',0,50],['50 to 100 oz',50,100],['Over 100 oz',100,1e9]].map(([n,a,z])=>[n,T.filter(t=>t.order.oz>=a&&t.order.oz<z)]);
+  return `<table class="pa-by"><tr><th>Size of the order</th><th>Trades</th><th>Won</th><th>Result</th></tr>${G.map(([n,L])=>{const u=L.reduce((s,t)=>s+t.usd,0);return `<tr><td>${n}</td><td>${L.length}</td><td>${L.length?Math.round(100*L.filter(t=>t.usd>0).length/L.length)+'%':'–'}</td><td class="${tone(u)}">${L.length?usd(u):'–'}</td></tr>`}).join('')}</table>`;
+}
+// The order behind the open trade, as it is right now.
+function nowOf(p){
+  const s=engine.liq?.segs.find(s=>s.id===p.order.id);if(!s)return '';
+  return s.fate==='open'&&!s.low?` It is ${fmtQ(s.q)} oz now.`:s.fate==='open'?` It is getting smaller, ${fmtQ(s.q)} oz now.`:s.fate==='out'||s.fate==='cut'?'':' It is gone now.';
+}
 
 // ---------- page ----------
 function chart(p,P,live){
@@ -97,7 +122,7 @@ function chart(p,P,live){
     ${L.map(r=>`<text x="276" y="${(r.l+4).toFixed(1)}" font-size="11" fill="${r.c}">${r.t}</text>`).join('')}
     <text x="8" y="180" font-size="11" fill="var(--dim)">${app.tm(p.t+a*1000,1)}</text><text x="270" y="180" text-anchor="end" font-size="11" fill="var(--dim)">${app.tm(p.t+z*1000,1)}</text></svg>`;
 }
-const row=t=>`<button class="tl" data-t="${t.id}"><time>${app.tm(t.t,1)}</time><i class="dm ${col(t.side)}"></i><span><b>${name(t.side)} at ${px(t.en)}</b><em>${WHY[t.why][0].toUpperCase()+WHY[t.why].slice(1)} at ${px(t.out)} after ${span(t.end-t.t)}</em></span><u class="${tone(t.usd)}">${usd(t.usd)}</u></button>`;
+const row=t=>`<button class="tl" data-t="${t.id}"><time>${app.tm(t.t,1)}</time><i class="dm ${col(t.side)}"></i><span><b>${name(t.side)} at ${px(t.en)}</b><em>${WHY[t.why][0].toUpperCase()+WHY[t.why].slice(1)} at ${px(t.out)} after ${span(t.end-t.t)} · order ${fmtQ(t.order.oz)} oz</em></span><u class="${tone(t.usd)}">${usd(t.usd)}</u></button>`;
 function curve(d){
   const A=[d.start,...d.trades.map(t=>t.balance).reverse()];if(A.length<3)return '';
   const hi=Math.max(...A),lo=Math.min(...A),x=i=>6+348*i/(A.length-1),y=v=>8+64*(hi-v)/Math.max(.01,hi-lo);
@@ -113,17 +138,18 @@ function draw(){
   put('state',state+(error?'<br>'+esc(error):''));
   if(p&&c){
     const left=RULE.hold-(c.t-p.t);let P='';try{P=chart(p,path({...p,end:c.t}),true)}catch{}
-    put('open',`<div class="pa-open" style="--side:var(--${col(p.side)})"><h3><b class="${col(p.side)}">${name(p.side)} 0.1 lot</b><span class="${tone(w)}">${usd(w)}</span></h3><div class="kv">${[['Opened at',px(p.en)],['Price now',px(p.side>0?c.bb:c.ba)],['Stop',lvl(p.sl)],['Target',lvl(p.tp)]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>${P}<div class="row"><button class="btn g" id="pa-mod"${mine?'':' disabled'}>Change stop and target</button></div><p class="sm dim">A big ${p.order.side>0?'buy':'sell'} order of ${fmtQ(p.order.oz)} oz had waited ${span(p.t-p.order.t0)} at ${f2(p.order.p)} when the price came close. Closes by itself in ${span(left)} at the latest.</p></div>`);
+    put('open',`<div class="pa-open" style="--side:var(--${col(p.side)})"><h3><b class="${col(p.side)}">${name(p.side)} 0.1 lot</b><span class="${tone(w)}">${usd(w)}</span></h3><div class="kv">${[['Opened at',px(p.en)],['Price now',px(p.side>0?c.bb:c.ba)],['Stop',lvl(p.sl)],['Target',lvl(p.tp)]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>${P}<div class="row"><button class="btn g" id="pa-mod"${mine?'':' disabled'}>Change stop and target</button></div><p class="sm dim">A big ${p.order.side>0?'buy':'sell'} order of ${fmtQ(p.order.oz)} oz had waited ${span(p.t-p.order.t0)} at ${f2(p.order.p)} when the price came close.${nowOf(p)}</p>${bar(p.order.side,p.order.p,p.order.oz,p.order.x)}<p class="sm dim">Closes by itself in ${span(left)} at the latest.</p></div>`);
   }else put('open','');
   setup();live(c);
   const N=!p&&c&&engine.liq?ac.next(engine.liq.segs,c):[];
-  put('next',p?'':`<h2>Orders it is looking at</h2>${N.length?N.map(({s,g,age})=>`<div class="tl"><time>${span(age)}</time><i class="dm ${col(s.side)}"></i><span><b>${s.side>0?'Buy':'Sell'} ${fmtQ(s.q)} oz at ${f2(s.p)}</b><em>${age<d.wait?`Must wait ${span(d.wait-age)} more`:g<=.5?'Was already close, so it is not used':`Ready. ${name(-s.side)} when the price comes ${f2(g-.5)} closer`}</em></span><u>${f2(g)}</u></div>`).join('')+'<p class="dim sm">Left: how long it has waited. Right: how far away the price is.</p>':'<p class="dim">No big order is near enough now.</p>'}`);
-  put('list',d.trades.length?`<h2>Trades</h2>${curve(d)}${d.trades.slice(0,60).map(row).join('')}`:'<h2>Trades</h2><p class="dim">No trade yet. In the test there were about '+(d.wait?70:600)+' a day while gold was open.</p>');
+  put('next',p?'':`<h2>Orders it is looking at</h2>${N.length?N.map(({s,g,age})=>`<div class="tl"><time>${span(age)}</time><i class="dm ${col(s.side)}"></i><span><b>${s.side>0?'Buy':'Sell'} ${fmtQ(s.q)} oz at ${f2(s.p)}</b><em>${s.q<d.set.min?`Too small. You want at least ${d.set.min} oz`:age<d.wait?`Must wait ${span(d.wait-age)} more`:g<=.5?'Was already close, so it is not used':`Ready. ${name(-s.side)} when the price comes ${f2(g-.5)} closer`}</em>${bar(s.side,s.p,s.q,times(s.q))}</span><u>${f2(g)}</u></div>`).join('')+'<p class="dim sm">Left: how long it has waited. Right: how far away the price is. Line: how big it is. A full line is 3 times the usual size.</p>':'<p class="dim">No big order is near enough now.</p>'}`);
+  put('list',d.trades.length?`<h2>Trades</h2>${curve(d)}${bySize(d.trades)}${d.trades.slice(0,60).map(row).join('')}`:'<h2>Trades</h2><p class="dim">No trade yet. In the test there were about '+(d.wait?70:600)+' a day while gold was open.</p>');
   const b=$('#pa-reset');if(b){const on=Date.now()<sure;b.textContent=on?'Tap again to start again with $500':'Reset the account';b.dataset.sure=on?1:0;b.disabled=!mine}
 }
 function show(){
   $('#page').innerHTML=`<div class="wrap pa"><h1>Paper account</h1><div class="pa-top" id="pa-top"></div><p id="pa-state"></p><div id="pa-open"></div>
-    <h2>Stop loss and take profit, in points</h2><div class="pa-set">${pts('sl','Stop loss')}${pts('tp','Take profit')}<p class="pa-say" id="pa-say"></p></div><div id="pa-next"></div><div id="pa-list"></div>
+    <h2>Stop loss and take profit, in points</h2><div class="pa-set">${pts('sl','Stop loss')}${pts('tp','Take profit')}<p class="pa-say" id="pa-say"></p></div>
+    <h2>How big must the order be?</h2><div class="pa-set">${pts('min','Smallest, oz')}<div class="ps-bar">${[[0,'Any'],[50,'50 oz'],[100,'100 oz'],[150,'150 oz']].map(([v,n])=>`<button class="chip" data-min="${v}">${n}</button>`).join('')}</div></div><div id="pa-next"></div><div id="pa-list"></div>
     <h2>The rule</h2><p>The price is within 0.50 of a big order for the first time. Then it trades <b>through</b> the order: a sell order above gives BUY, a buy order below gives SELL.</p>
     <p><b>No waiting:</b> it trades at once, also when the order shows up that close. <b>Wait 1 minute:</b> only orders that have already waited for 1 minute. Both accounts trade at the same time, each with its own $500.</p>
     <p>Size 0.1 lot (10 ounces). Stop loss and take profit are the points you set above. 100 points are 1.00 in price, that is $10. Fast gold can jump over the stop, then you lose more. Closed after 30 minutes at the latest. One trade at a time. The gap between buy and sell price is paid, and $0.70 fee for each trade.</p>
@@ -134,6 +160,7 @@ function show(){
     if(b.id==='pa-reset'&&mine){if(Date.now()<sure){sure=0;ac.reset();save(true);app.toast('This paper account starts again with $500.')}else sure=Date.now()+4000;return draw()}
     if(b.dataset.w){take();pend=null;w0=+b.dataset.w;sure=0;ac=all2.find(a=>a.d.wait===w0)||ac;try{localStorage.setItem('atlas.account.view',w0)}catch{}return draw()}
     if(b.id==='pa-mod')return change2();
+    if(b.dataset.min){box('min').value=b.dataset.min;plan(0);return take()}
     if(b.dataset.by)return by(b.dataset.k,+b.dataset.by);
     if(b.dataset.t)story(+b.dataset.t);
   };
@@ -143,33 +170,41 @@ function show(){
 }
 
 // ---------- stop loss and take profit in points ----------
-const pts=(k,n)=>`<div class="pa-pt"><b>${n}</b><button class="btn" data-by="-10" data-k="${k}" aria-label="${n}: 10 points less">−</button><input data-pt="${k}" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="${n} in points"><button class="btn" data-by="10" data-k="${k}" aria-label="${n}: 10 points more">+</button></div><p class="pa-say" data-say="${k}"></p>`;
+const pts=(k,n,u=k==='min'?'':' points')=>`<div class="pa-pt"><b>${n}</b><button class="btn" data-by="-10" data-k="${k}" aria-label="${n}: 10${u} less">−</button><input data-pt="${k}" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="${n}${u&&' in'+u}"><button class="btn" data-by="10" data-k="${k}" aria-label="${n}: 10${u} more">+</button></div><p class="pa-say" data-say="${k}"></p>`;
 const toNum=x=>{const t=x.trim().replace('−','-');return /^-?\d{1,5}$/.test(t)?+t:NaN};
 let pend=null,timer=0; // numbers that are typed but not saved yet
 const box=k=>$(`#page input[data-pt="${k}"]`);
-const tell=(k,v)=>!okPts(v)?[`Write ${LIMIT.min} to ${LIMIT.max}, or 0 for none.`,1]:v===0?[k==='sl'?'No stop loss. A trade can then lose a lot.':'No take profit.',0]:[`${f2(v/100)} in price: ${usd((k==='sl'?-1:1)*v/100*MONEY.oz-MONEY.fee*MONEY.oz)} with the fee`,0];
-function hint(){for(const k of['sl','tp']){const x=box(k),q=$(`#page [data-say="${k}"]`);if(!x||!q)continue;const [t,bad]=tell(k,toNum(x.value));if(q.textContent!==t)q.textContent=t;q.classList.toggle('bad',!!bad)}}
+const KEYS=['sl','tp','min'];
+function tellMin(v){
+  if(!okOz(v))return['Write 0 to 5000. 0 is every big order.',1];
+  const a=usual(),n=a.filter(q=>q>=v).length,m=a.length>=20?` The usual size now is ${fmtQ(a[a.length>>1])} oz.`:'';
+  return[v?`Only orders of at least ${v} oz.${m?` In the last hour ${n} of ${a.length} were that big.`:''}${m}`:`Every big order counts.${m}`,0];
+}
+const tell=(k,v)=>k==='min'?tellMin(v):!okPts(v)?[`Write ${LIMIT.min} to ${LIMIT.max}, or 0 for none.`,1]:v===0?[k==='sl'?'No stop loss. A trade can then lose a lot.':'No take profit.',0]:[`${f2(v/100)} in price: ${usd((k==='sl'?-1:1)*v/100*MONEY.oz-MONEY.fee*MONEY.oz)} with the fee`,0];
+function hint(){for(const k of KEYS){const x=box(k),q=$(`#page [data-say="${k}"]`);if(!x||!q)continue;const [t,bad]=tell(k,toNum(x.value));if(q.textContent!==t)q.textContent=t;q.classList.toggle('bad',!!bad)}}
 // Shows what is saved, but never while the owner is typing.
 function setup(){
-  const a=box('sl'),b=box('tp');if(!a||!b)return;
-  if(!pend){for(const [x,v] of[[a,ac.d.set.sl],[b,ac.d.set.tp]])if(x.value!==String(v))x.value=v;hint()}
+  if(!box('sl'))return;
+  if(!pend){for(const k of KEYS){const x=box(k),v=ac.d.set[k];if(x.value!==String(v))x.value=v}hint()}
+  for(const b of $('#page').querySelectorAll('[data-min]'))b.classList.toggle('on',+b.dataset.min===(pend?pend.min:ac.d.set.min));
   for(const x of $('#page').querySelectorAll('.pa-set input,.pa-set button'))x.disabled=!mine;
   const q=$('#pa-say'),t=pend?'Saving…':`Points like in MT5: 100 points are 1.00 in price, $10 with 0.1 lot. ${ac.d.open?'This is for the next trades. The open trade has its own button above.':'For the next trades of this account.'}`;
   if(q.textContent!==t)q.textContent=t;
 }
-function plan(ms){pend={a:ac,sl:toNum(box('sl').value),tp:toNum(box('tp').value)};clearTimeout(timer);timer=setTimeout(take,ms);hint()}
+function plan(ms){pend={a:ac};for(const k of KEYS)pend[k]=toNum(box(k).value);clearTimeout(timer);timer=setTimeout(take,ms);hint()}
 function take(){
   clearTimeout(timer);const n=pend;if(!n)return;
   if(!mine||!all2.includes(n.a)){pend=null;return}
-  if(!okPts(n.sl)||!okPts(n.tp)){if(!box('sl'))pend=null;return} // stays open until the number is right
-  pend=null;const was=n.a.d.set;n.a.points(n.sl,n.tp);
+  if(!okPts(n.sl)||!okPts(n.tp)||!okOz(n.min)){if(!box('sl'))pend=null;return} // stays open until the number is right
+  pend=null;const was=n.a.d.set;n.a.points(n.sl,n.tp);n.a.size(n.min);
+  if(was.min!==n.min){save(true);app.toast(n.min?`Next trades: only orders of at least ${n.min} oz`:'Next trades: every big order')}
   if(was.sl!==n.sl||was.tp!==n.tp){save(true);app.toast(`Next trades: stop ${n.sl||'none'}, target ${n.tp||'none'}${n.sl||n.tp?' points':''}`)}
   if(box('sl'))draw();
 }
 function by(k,n){
   const x=box(k),v=toNum(x.value);let w=Number.isNaN(v)?ac.d.set[k]:v+n;
-  if(w>0&&w<LIMIT.min)w=n<0?0:LIMIT.min; // 0 is “none”, the smallest number is 20
-  x.value=Math.max(0,Math.min(LIMIT.max,w));plan(700);
+  if(k!=='min'&&w>0&&w<LIMIT.min)w=n<0?0:LIMIT.min; // 0 is “none”, the smallest number is 20
+  x.value=Math.max(0,Math.min(k==='min'?5000:LIMIT.max,w));plan(700);
 }
 // The open trade: the same two numbers, counted from the price where it opened.
 let mod=null;
@@ -224,7 +259,7 @@ function send(){
 function story(id){
   const t=ac.d.trades.find(x=>x.id===id);if(!t)return;
   app.sheet(`<div class="pa-sheet"><h1 class="${col(t.side)}">${name(t.side)} 0.1 lot · <span class="${tone(t.usd)}">${usd(t.usd)}</span></h1>${chart(t,t.path)||''}
-    <p>A big ${t.order.side>0?'buy':'sell'} order of ${fmtQ(t.order.oz)} oz had waited ${span(t.t-t.order.t0)} at ${f2(t.order.p)}. The price came within ${f2(Math.max(0,t.away)/100)}, so it opened a ${name(t.side)} at ${px(t.en)} (${app.tm(t.t,1)}).</p>
+    <p>A big ${t.order.side>0?'buy':'sell'} order of ${fmtQ(t.order.oz)} oz had waited ${span(t.t-t.order.t0)} at ${f2(t.order.p)}. ${big(t.order.oz,t.order.p,t.order.x)}. The price came within ${f2(Math.max(0,t.away)/100)}, so it opened a ${name(t.side)} at ${px(t.en)} (${app.tm(t.t,1)}).</p>
     <p>It ${WHY[t.why]} at ${px(t.out)} after ${span(t.end-t.t)} (${app.tm(t.end,1)}). The price moved ${f2(Math.abs(t.move))} ${t.move>=0?'your way':'against you'}: ${usd(t.move*MONEY.oz)}, minus $${f2(MONEY.fee*MONEY.oz)} fee. The account was $${f2(t.balance)} after it.</p>
     <p>Stop ${lvl(t.sl)}, target ${lvl(t.tp)}.${t.was?` You changed them ${t.was.length===1?'once':t.was.length+' times'} during the trade. At first: stop ${lvl(t.was[0][1])}, target ${lvl(t.was[0][2])}.`:''}</p>
     ${t.pause?`<p class="dim sm">ATLAS was closed for a part of this trade. ${t.unseen?'The prices of that time could not be loaded, so the result is not certain.':'The real trades of that time were used.'}</p>`:''}</div>`);
