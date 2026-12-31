@@ -301,7 +301,7 @@ export function deskPage(app){
       p.innerHTML=`<div class="wrap desk"><div class="ds-title"><h1>Six screens</h1>${jump('live','Live chart')}</div>
        <div id="ds-status"></div><div id="ds-warning" hidden></div>
        <div class="ds-frames" aria-label="Bar length">${frames.map((t,i)=>`<button data-opt="tf" data-idx="${i}" aria-pressed="${o.tf===t}">${tfName(t)}</button>`).join('')}</div>
-       ${planShell}
+       ${planShell}<button class="bt-jump">Bot Terminal · 3s removals ›</button>
        <div class="ds-grid">
        ${panel('trend',1,'Price & trend',controls('overlay',o)+controls('brick',o))}
        ${panel('speed',2,'Momentum',controls('study',o))}

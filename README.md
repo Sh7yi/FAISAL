@@ -69,3 +69,25 @@ The signal selector on Live and Six screens saves the last choice on this device
 5. The card uses the first eligible live bid for a sell or ask for a buy. Smoothed prices never set the entry or exits. The stop goes 0.15 times the 2m ATR beyond the ordinary pullback extreme, subject to the original minimum and maximum risk distances. TP aims for twice the risk and respects 15m zones and key prices. Expiry is the earlier of the next 2m close or watch timeout. Market hours, fresh book, latest trade and spread checks apply. These unvalidated scenarios do not place orders.
 
 Expand **Heikin Ashi** under the prices to see both annotated charts. Timestamps mark when each observation was available. The ring marks a close through a line. Run `node --test test/heikin.test.mjs test/plan.test.mjs` for both directions, gaps, expiry, conflicts and price checks.
+
+## Three-second Bot Terminal
+
+Open [Bot Terminal](https://sh7yi.github.io/FAISAL/#terminal) from More, Orders, Live or Six screens. This separate paper strategy uses the selected exchange's incremental order book. It leaves the Six screens and Heikin Ashi signals alone.
+
+1. Watch for a new increase in resting size, initially at least 5 oz and within 5 price units of the midpoint. Count a return to the previous size or below in up to 3 seconds. A 400 ms check allows late trade reports. Exclude possible fills, overlapping bursts and levels lost from the visible book.
+2. Keep the first qualifying removal on each side, including across refreshes. The next appearance on that side must begin after the first removal. Two ask removals trigger a paper SELL at the next eligible bid. Two bid removals trigger a paper BUY at the ask. Prices can differ. Separate ledgers prevent combining venues.
+3. Default fixed distances are SL 1.00 and TP 2.00 in quote units per ounce. Changes affect future entries only. Size uses the smaller of 0.5% of a simulated 10,000 starting balance (updated after each close) at the stop or 1× exposure. The terminal logs a skipped pair if paused, already in a position, or unable to enter within the stop and size limits.
+4. Keep ATLAS visible and connected during gold hours. Replay and snapshot-only feeds cannot trigger entries. A gap discards unfinished observations and marks any open position uncertain. Exits use the next observed opposite quote, which can cross the fixed level. Fees are excluded. Activity and CSV export are local to this device. The 3/10/30/60-second checks measure midpoint direction after each qualifying removal, independently of simulated returns.
+
+A size decrease in a grouped book cannot establish an individual cancellation or a trader's identity. No broker orders are sent. Run `node --test test/terminal.test.mjs` to check the rules and preference backup.
+
+## Restore point before Bot Terminal
+
+“Go back to the old settings” refers to the 31 December 2026 version with Six screens and the 15m/2m Heikin Ashi strategy. Preserve these two GitHub branches.
+
+| Target | Backup | Commit |
+| --- | --- | --- |
+| `atlas` | `backup/atlas-before-terminal-20261231` | `e8a2eac8adab621d439f27f37b2d2653b47530d1` |
+| `gh-pages` | `backup/pages-before-terminal-20261231` | `8507fb42e66525e927a6c2ae902c11b679b775e5` |
+
+For a requested rollback, restore each saved tree as a new commit on its target branch and verify that the published files match. Preserve history and the backups. The app saves the original local preferences once per browser profile on first launch under `atlas.before-terminal.20261231`. Its `before` object stores the raw values of `atlas.S`, `atlas.desk`, `atlas.signalMode`, `atlas.dr` and `atlas.rules` without the `atlas.` prefix on the keys. For a device settings rollback, reapply those raw strings before app initialization on that device and remove only the listed keys whose saved value was null. Preserve journals, recordings, credentials and paper history. A GitHub rollback alone cannot access browser settings. Clearing site data erases the device copy.
