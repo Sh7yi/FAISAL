@@ -66,14 +66,14 @@ test('the signal ends after five seconds, on a gap and when an opposite order ap
   b=start();b.quote(q(T+1500,3600,{signal:{side:-1,p:3600.5,wall:'z'}}));A.equal(b.recent(),null);
   A.equal(b.d.open.side,1);
 });
-test('a new direction is shown while a paper trade is open, and the trade keeps its own direction, stop and target',()=>{
-  const b=new Terminal();come(b,T,1);go(b,T+800,1);const p=b.d.open,{sl,tp}=p;
+test('with “Keep the trade” a new direction is shown and the trade keeps its own direction, stop and target',()=>{
+  const b=new Terminal();b.configure('turn','off',T-1);come(b,T,1);go(b,T+800,1);const p=b.d.open,{sl,tp}=p;
   come(b,T+1500,-1);go(b,T+2200,-1);
   A.equal(b.recent().side,-1);A.equal(b.d.open,p);A.deepEqual([p.side,p.sl,p.tp],[1,sl,tp]);
   A.equal(b.d.log[0].kind,'SIGNAL');A.equal(b.d.log[0].reason,'Already in paper BUY');
 });
 test('upgrade: balance, trades, log and exits stay; the old settings come back on request and that can be undone',()=>{
-  const old=oldRule();for(const k of ['need','fills','filled','used'])delete old[k];
+  const old=oldRule();for(const k of ['need','fills','filled','used','turn','turns'])delete old[k];
   Object.assign(old,{balance:10321.5,trades:7,sl:1.4,tp:2.6,min:10,minMs:1000,range:.75,first:{'-1':{id:9,side:-1,p:3600,removed:T}},checked:9});
   old.log.push({kind:'SET',reason:'Distance ≤ 0.75',t:T,n:1});old.seq=1;
   const b=new Terminal(JSON.parse(JSON.stringify(old))),d=b.d;
@@ -160,4 +160,63 @@ test('reset: the paper account starts again, settings stay, old rows are never o
   A.deepEqual([c.d.balance,c.d.trades,c.d.losses,c.d.open.side,c.d.open.gap,c.d.sl,c.d.tp],[old.balance,1,old.losses,-1,true,2,4]);
   A.deepEqual(c.d.log.slice(-old.log.length),old.log);
   come(c,T+6000,1);A.equal(c.bringBack('{"v":2}',T),false);A.equal(c.d.trades,1);
+});
+
+const wait=(s,wall,d=.6)=>({side:s,wall,p:3600-s*d,oz:60,dist:d,ms:9e3});
+const show=(b,t,x,last=3600,more={})=>{b.quote(q(t,last,{signal:x||{reason:'none'},...more}));if(x?.side)b.watch(x,new Map([[1,{id:x.wall}]]))};
+for(const s of [-1,1])test('turn: an open '+(s>0?'SELL':'BUY')+' is closed and the other side opens at the same quote, from an order that is gone',()=>{
+  const b=new Terminal(),d=b.d;come(b,T,-s);go(b,T+500,-s);const p=d.open;A.equal(p.side,-s);
+  come(b,T+1000,s);go(b,T+1600,s);
+  A.equal(d.open.side,s);A.equal(d.open.turned,true);near(d.open.entry,s>0?3600.05:3599.95);near(d.open.sl,d.open.entry-s);near(d.open.tp,d.open.entry+2*s);
+  A.equal(d.trades,1);A.equal(d.turns,1);A.equal(d.last.reason,'Opposite signal');near(d.last.exit,s>0?3600.05:3599.95);
+  A.deepEqual(d.log.slice(0,2).map(r=>[r.kind,r.t]),[['ENTER',T+1600],['EXIT',T+1600]]);
+  near(d.balance,10000+d.last.pnl);A.ok(d.last.pnl<0,'the gap between buy and sell price is paid');
+});
+test('turn: the arrow of a big waiting order turns the trade too, once, and WAIT never closes it',()=>{
+  const b=new Terminal(),d=b.d;come(b,T,1);go(b,T+500,1);A.equal(d.open.side,1);
+  show(b,T+1000,{conflict:true,reason:'Large orders on both sides'});A.equal(d.open.side,1);
+  show(b,T+1200,wait(-1,'w'));A.equal(d.open.side,-1);A.equal(d.open.source,'visible');A.match(d.log[0].reason,/Turned to SELL · big sell order 0.60 away/);
+  for(let i=1;i<20;i++)show(b,T+1200+i*200,wait(-1,'w'));A.equal(d.turns,1);A.equal(d.log.filter(r=>r.kind==='ENTER').length,2);
+  // stopped out while the same order still waits: no new trade from it
+  show(b,T+6000,wait(-1,'w'),3601.2);A.equal(d.open,null);A.equal(d.last.reason,'Stop loss');show(b,T+6200,wait(-1,'w'));A.equal(d.open,null);
+  // the same order can turn a later trade again, because its arrow is on the screen again
+  show(b,T+7000,null);come(b,T+7200,1);go(b,T+7600,1);A.equal(d.open.side,1);show(b,T+8000,wait(-1,'w'));A.equal(d.open.side,-1);
+});
+test('turn: same direction, “gone only”, pause and a very wide gap',()=>{
+  const start=(k,v)=>{const b=new Terminal();if(k)b.configure(k,v,T-1);come(b,T,1);go(b,T+500,1);return b};
+  let b=start();const p=b.d.open;show(b,T+900,wait(1,'a'));come(b,T+1000,1);go(b,T+1500,1);A.equal(b.d.open,p);A.equal(b.d.turns,0);
+  b=start('turn','gone');show(b,T+900,wait(-1,'a'));A.equal(b.d.open.side,1);show(b,T+950,null);come(b,T+1000,-1);go(b,T+1500,-1);A.equal(b.d.open.side,-1);
+  b=start();b.configure('paused',true,T+600);show(b,T+900,wait(-1,'a'));A.equal(b.d.open,null);A.equal(b.d.last.reason,'Opposite signal');A.equal(b.d.turns,0);
+  b=start();b.exits(.2,2,T+600);b.quote({t:T+800,bid:3599.9,ask:3600.2,last:3600,signal:wait(-1,'a')});b.watch(wait(-1,'a'),new Map);A.equal(b.d.open.side,1);A.equal(b.d.trades,0);
+});
+test('turn: an account from before gets it, the old two-order rule comes back without it',()=>{
+  const old=JSON.parse(JSON.stringify(emptyLedger()));delete old.turn;delete old.turns;old.before={need:2,fills:false,range:1,mode:'pair',min:5,minMs:0,sl:1,tp:2};old.balance=9992.7;old.trades=2;
+  const b=new Terminal(old);A.deepEqual([b.d.turn,b.d.turns,b.d.balance,b.d.trades],['any',0,9992.7,2]);A.equal(new Terminal(JSON.parse(JSON.stringify(b.d))).d.log.length,b.d.log.length);
+  b.restore(T);A.deepEqual([b.d.need,b.d.turn],[2,'off']);b.restore(T);A.deepEqual([b.d.need,b.d.turn],[1,'any']);
+});
+test('turn: in random markets the trade never stands against the arrow, and the balance equals the sum of the trades',()=>{
+  let seed=5;const R=()=>{seed=seed*1103515245+12345&0x7fffffff;return seed/0x7fffffff};let turns=0,seen=0;
+  for(let run=0;run<120;run++){
+    const b=new Terminal(),live=new Map;let t=T,m=0,w=null,n=0;
+    for(let i=0;i<400;i++){
+      t+=60+Math.floor(R()*240);m=Math.max(-300,Math.min(300,m+Math.round((R()-.5)*8)));const ch=[];
+      for(const [id,x] of [...live])if(R()<.15||x.s*(m-x.k)<0){ch.push([x.s,360000+x.k,x.oz,0]);live.delete(id)}
+      if(R()<.35){const s=R()<.5?1:-1,k=m-s*(6+Math.floor(R()*90)),oz=5+R()*40;if(!live.has(s+':'+k)){live.set(s+':'+k,{s,k,oz});ch.push([s,360000+k,0,oz])}}
+      if(R()<.06)w=R()<.4?null:{side:R()<.5?1:-1,wall:'w'+(++n),d:.05+R()*.9};
+      const p=3600+m/100,sig=w?{side:w.side,wall:w.wall,p:p-w.side*w.d,oz:50,dist:w.d,ms:100}:{reason:'none'};
+      b.quote({t,bid:p-.05,ask:p+.05,last:p,signal:sig},ch);if(w)b.watch(sig,new Map([[1,{id:w.wall}]]));
+      const arrow=w?w.side:b.recent()?.side;if(arrow&&b.d.open){seen++;A.equal(b.d.open.side,arrow)}
+    }
+    turns+=b.d.turns;const sum=b.d.curve.length<120?b.d.log.filter(r=>r.kind==='EXIT').reduce((s,r)=>s+r.pnl,0):null;
+    if(sum!==null&&b.d.log.length<200)near(b.d.balance,10000+sum);
+  }
+  A.ok(turns>300&&seen>5000,turns+' turns, '+seen+' looks');
+});
+
+test('an older signal does not come back after a newer opposite arrow, also when that arrow came between two price updates',()=>{
+  for(const turn of ['any','off']){
+    const b=new Terminal();b.configure('turn',turn,T-1);come(b,T,-1);go(b,T+500,-1);A.equal(b.recent().side,-1);
+    const x=wait(1,'n');Object.assign(b.q,{signal:x});b.watch(x,new Map([[1,{id:'n'}]])); // as the screen does it
+    show(b,T+900,null);A.equal(b.recent(),null);A.equal(b.d.open.side,turn==='any'?1:-1);
+  }
 });

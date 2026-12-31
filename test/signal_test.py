@@ -35,9 +35,20 @@ async def main():
             print('   looked',n,'| waiting order speaks',sig,'| gone order speaks',cue,'| wrong',bad,seen); await g.screenshot(path='/tmp/e2e/sig_heat.png'); return n>150 and bad==0 and sig>0
         await t('60 seconds: the banner always shows the side of the nearest big order, 1.00 for both sides',a)
         async def a():
-            x=await g.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('atlas.terminal.v1.okx'));const E=d.log.filter(r=>r.kind==='ENTER');return{need:d.need,fills:d.fills,range:d.range,q:d.qualified,pairs:d.pairs,trades:d.trades,E:E.length,bad:E.filter(r=>r.side*(r.entry-r.sl)<=0||r.side*(r.tp-r.entry)<=0||r.heatSide===-r.side||r.startDist>1||r.startDist<=0||r.ms>3000).length,filled:d.flashes.filter(f=>f.filled).length,n:d.flashes.length}})()")
+            x=await g.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('atlas.terminal.v1.okx'));const E=d.log.filter(r=>r.kind==='ENTER');return{need:d.need,fills:d.fills,range:d.range,q:d.qualified,pairs:d.pairs,trades:d.trades,E:E.length,bad:E.filter(r=>r.side*(r.entry-r.sl)<=0||r.side*(r.tp-r.entry)<=0||r.heatSide===-r.side||r.source==='pair'&&(r.startDist>1||r.startDist<=0||r.ms>3000)||r.source==='visible'&&(r.dist>1||r.dist<=0)).length,filled:d.flashes.filter(f=>f.filled).length,n:d.flashes.length}})()")
             print('   ',x); return x['need']==1 and x['fills'] and x['range']==1 and x['pairs']>0 and x['E']>0 and x['bad']==0
         await t('one order is enough: paper entries in the direction of the order, stop and target on the right side',a)
+        async def a():
+            # The arrow on the screen and the open trade are read in the same moment.
+            n=against=0; sides=set()
+            for i in range(240):
+                x=await g.evaluate("(()=>{ATLAS.pages.terminal.pulse();const t=document.querySelector('#near-orders'),m=t.innerText.match(/Open paper (BUY|SELL)/);return{arrow:t.querySelector('strong').innerText.replace(/[^A-Z]/g,''),open:m?.[1],text:t.innerText.replace(/\\s+/g,' ')}})()"); await g.wait_for_timeout(150)
+                if x['open'] and x['arrow']!='WAIT':
+                    n+=1; sides.add(x['open'])
+                    if x['arrow']!=x['open']: against+=1; print('   ',x)
+            d=await g.evaluate("(d=>({turns:d.turns,trades:d.trades,turn:d.turn,E:d.log.filter(r=>r.kind==='EXIT').map(r=>r.reason).slice(0,8)}))(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))")
+            print('   looked',n,'against',against,sides,d); await g.screenshot(path='/tmp/e2e/turn_heat.png'); return n>60 and against==0 and d['turns']>0 and 'Opposite signal' in d['E']
+        await t('the open trade always points the same way as the arrow; the opposite signal turns it',a)
         async def a():
             for i in range(200):
                 x=await g.evaluate("(()=>{const w=ATLAS.pages.terminal,t=document.querySelector('#near-orders .near-signal');return{side:+t.dataset.side,text:t.innerText,t:ATLAS.e.now}})()")
@@ -52,10 +63,10 @@ async def main():
         await t('a gone or filled order leaves the screen after five seconds at the latest',a)
         async def a():
             await g.evaluate("location.hash='terminal'"); await g.wait_for_timeout(1200); await g.screenshot(path='/tmp/e2e/sig_term.png',full_page=False)
-            x=await g.inner_text('#page'); await g.select_option('#bt-mode','two'); await g.select_option('#bt-fills','no'); await g.wait_for_timeout(400)
-            y=await g.evaluate("(d=>[d.need,d.fills,d.mode])(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))"); z=await g.inner_text('#bt-rule')
-            await g.select_option('#bt-mode','one'); await g.select_option('#bt-fills','yes'); await g.wait_for_timeout(300)
-            u=await g.evaluate("(d=>[d.need,d.fills,d.mode])(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))"); o=await g.evaluate("document.querySelector('.bt').scrollWidth<=innerWidth"); print('   ',y,z,u,o); return y==[2,False,'pair'] and u==[1,True,'pair'] and 'Two on the same side' in z and 'One is enough' in x and o
+            x=await g.inner_text('#page'); await g.select_option('#bt-mode','two'); await g.select_option('#bt-fills','no'); await g.select_option('#bt-turn','off'); await g.wait_for_timeout(400)
+            y=await g.evaluate("(d=>[d.need,d.fills,d.mode,d.turn])(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))"); z=await g.inner_text('#bt-rule')
+            await g.select_option('#bt-mode','one'); await g.select_option('#bt-fills','yes'); await g.select_option('#bt-turn','any'); await g.wait_for_timeout(300)
+            u=await g.evaluate("(d=>[d.need,d.fills,d.mode,d.turn])(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))"); o=await g.evaluate("document.querySelector('.bt').scrollWidth<=innerWidth"); print('   ',y,z,u,o); return y==[2,False,'pair','off'] and u==[1,True,'pair','any'] and 'Two on the same side' in z and 'One is enough' in x and o
         await t('Bot Terminal: one or two orders and filled orders can be chosen',a)
         OLD=";localStorage.getItem('atlas.terminal.v1.okx')||localStorage.setItem('atlas.terminal.v1.okx',JSON.stringify({v:1,start:10000,balance:10120.5,curve:[10000,10120.5],trades:3,wins:2,losses:1,uncertain:0,checked:9,filtered:0,skipped:0,seq:1,log:[{t:Date.now()-6e4,kind:'SET',reason:'Alerts on',n:1}],flashes:[],stats:Object.fromEntries([1,-1].map(s=>[s,Object.fromEntries([3,10,30,60].map(h=>[h,{n:0,follow:0,flat:0,sum:0}]))])),open:null,last:null,min:10,minMs:1000,sl:1.5,tp:2.5,paused:true,alerts:true,first:{},lastEnd:{},pairs:0,qualified:0,range:1,rangeVersion:2,mode:'pair',waitingByRange:{},walls:{}}));localStorage.getItem('atlas.before-terminal.20261231')||localStorage.setItem('atlas.before-terminal.20261231',JSON.stringify({before:{S:JSON.stringify({...JSON.parse(localStorage.getItem('atlas.S')||'{}'),theme:'light'}),desk:null,signalMode:'\"ha\"',dr:null,rules:null}}));"
         async def a():

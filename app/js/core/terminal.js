@@ -100,11 +100,11 @@ export function emptyLedger(){
     checked:0,filtered:0,skipped:0,seq:0,log:[],flashes:[],stats:{1:stats(),'-1':stats()},
     open:null,last:null,min:5,minMs:0,sl:1,tp:2,paused:false,alerts:true,first:{},lastEnd:{},pairs:0,qualified:0,
     range:DEFAULT_RANGE,rangeVersion:2,mode:'pair',waitingByRange:{},walls:{},
-    need:1,fills:true,filled:{1:stats(),'-1':stats()},used:{}};
+    need:1,fills:true,turn:'any',turns:0,filled:{1:stats(),'-1':stats()},used:{}};
 }
 // The rule before 31 December 2026, 14:11: two removals, fills left out.
-export const oldRule=()=>({...emptyLedger(),need:2,fills:false});
-const KEEP=['range','mode','need','fills','min','minMs','sl','tp'];
+export const oldRule=()=>({...emptyLedger(),need:2,fills:false,turn:'off'});
+const KEEP=['range','mode','need','fills','turn','min','minMs','sl','tp'];
 
 export class Terminal{
   constructor(saved,notify=()=>{},archive=()=>{}){
@@ -133,9 +133,17 @@ export class Terminal{
       d.need=1;d.fills=true;d.first={};changed=true;
     }
     d.used??={};
+    let turned=false;
+    if(d.turn===undefined){
+      // Asked for on 31 December 2026, 15:14: the opposite signal closes the
+      // trade and opens the other one. The rule with two orders never did that.
+      d.turn='any';d.turns=0;turned=true;
+      if(d.before&&d.before.turn===undefined)d.before.turn=d.before.need===2?'off':'any';
+    }
     this.archive=archive;this.notify=notify;this.rev=0;this.dirty=!!saved;this.q=null;this.follow=[];this.cue=null;
     this.scan();
     if(changed)this.record(d.log[0]?.t||Date.now(),'SET','One order gone is enough · filled orders count too');
+    if(turned)this.record(d.log[0]?.t||Date.now(),'SET','The opposite signal closes the trade and opens the other one');
     this.interrupt('Page reopened');
   }
   mark(){this.rev++;this.dirty=true}
@@ -173,7 +181,7 @@ export class Terminal{
     const d=this.d;
     const valid={min:sizes.includes(value),minMs:[0,1000,2000,2500].includes(value),
       range:ranges.includes(value),mode:['pair','visible'].includes(value),
-      need:[1,2].includes(value),fills:typeof value==='boolean',
+      turn:['any','gone','off'].includes(value),need:[1,2].includes(value),fills:typeof value==='boolean',
       paused:typeof value==='boolean',alerts:typeof value==='boolean'};
     if(!Object.hasOwn(valid,k)||!valid[k]||d[k]===value)return;
     if(k==='range'){
@@ -184,6 +192,7 @@ export class Terminal{
     if(['min','minMs','range','fills'].includes(k))this.scan();
     this.record(t,'SET',k==='range'?'Distance ≤ '+value.toFixed(2):
       k==='mode'?(value==='visible'?'Enter on visible order':'Enter when orders are gone'):
+      k==='turn'?({any:'Every opposite signal turns the trade',gone:'Only an order that is gone turns the trade',off:'The opposite signal keeps the trade'})[value]:
       k==='need'?(value===1?'One order gone is enough':'Two orders must be gone'):
       k==='fills'?(value?'Filled orders count too':'Filled orders do not count'):
       k==='min'?'Minimum '+value+' oz':k==='minMs'?'Minimum '+value+' ms':
@@ -236,6 +245,7 @@ export class Terminal{
       this.interrupt('Quote gap',q.t);return;
     }
     this.q=q;
+    this.recent(); // a newer arrow on the other side ends the older signal
     const d=this.d,p=d.open;
     if(p){
       const exit=price(q,-p.side);
@@ -292,11 +302,16 @@ export class Terminal{
     }
     d.pairs++;
     if(first){delete d.first[s];fields.first=first.id;f.first=first.id}
-    const plan=this.plan(s),step=one?'':'2 of 2 · ';
+    const step=one?'':'2 of 2 · ';
     // Something that speaks against this direction: then there is no signal.
     const against=simultaneous?'Both sides triggered together':
       a.removalConflict||entryConflict(q.displayed,s)||entryConflict(q.signal,s);
     if(!against)this.cue={side:s,t:q.t,p:a.p,oz:a.oz,id:f.id,filled:f.filled,need:d.need};
+    if(!against&&d.open?.side===-s&&d.turn!=='off'){
+      const row=this.turnTo(s,fields,a.seen,sideName(s)+' order '+(f.filled?'filled':'gone'));
+      if(row){f.decision=step+'Turned';f.entry=row.entry;f.reason=row.reason;a.rows.push(row);return}
+    }
+    const plan=this.plan(s);
     const blocked=d.mode!=='pair'?'Visible order mode':against||plan.blocked;
     f.reason=blocked||(one?sideName(s)+' order gone':'Second '+sideName(s)+' removal');
     if(blocked){
@@ -310,15 +325,30 @@ export class Terminal{
   // seconds of market time and never while a waiting order says otherwise.
   recent(ms=5000){
     const c=this.cue,q=this.q;
+    // It must not come back when that newer arrow is gone again.
+    if(c&&q?.signal?.side===-c.side)this.cue=null;
     if(!c||!q||q.t<c.t||q.t-c.t>ms||entryConflict(q.signal,c.side))return null;
     return c;
   }
-  plan(s){
+  // Closes the open trade and opens the other direction at the same quote. When
+  // the new one is not possible (a very wide gap between buy and sell price) the
+  // trade stays with its stop and target. While paused it is only closed.
+  turnTo(s,fields,observed,why){
+    const d=this.d;
+    if(this.plan(s,true).blocked)return null;
+    this.close('Opposite signal',{turning:!d.paused});
+    if(d.paused)return null;
+    const plan=this.plan(s);
+    if(plan.blocked)return null;
+    d.turns=(d.turns||0)+1;
+    return this.enter({...fields,turned:true},plan,observed??plan.entry,'Turned to '+sideName(s)+' · '+why);
+  }
+  plan(s,turning=false){
     const d=this.d,q=this.q;
     if(!q||![-1,1].includes(s))return {blocked:'Waiting for quote'};
     const entry=price(q,s),sl=round(entry-s*d.sl),tp=round(entry+s*d.tp);
     const qty=Math.floor(1000*Math.min(d.balance*.005/d.sl,d.balance/entry))/1000;
-    const blocked=entryConflict(q.signal,s)||(d.paused?'New entries paused':d.open?'Already in paper '+sideName(d.open.side):
+    const blocked=entryConflict(q.signal,s)||(!turning&&d.paused?'New entries paused':!turning&&d.open?'Already in paper '+sideName(d.open.side):
       q.ask-q.bid>=d.sl-1e-7?'Price gap reaches fixed stop':
       !(qty>=.001&&sl>0&&tp>0)?'Check paper balance and distances':'');
     return {entry,sl,tp,qty,blocked};
@@ -346,6 +376,7 @@ export class Terminal{
     const d=this.d,q=this.q;
     if(!w?.side||!q||w.dist>d.range||w.dist<=0||!w.wall)return;
     if(q.signal&&(q.signal.wall!==w.wall||q.signal.side!==w.side))return;
+    if(this.cue?.side===-w.side)this.cue=null; // this arrow is newer
     const fields={...w,range:d.range,source:'visible',heatSide:w.side,heatPrice:w.p};
     if(!d.walls[w.wall]){
       const live=new Set([...active.values()].map(s=>s.id));
@@ -354,6 +385,12 @@ export class Terminal{
       d.walls[w.wall]=same?'entered':'seen';
       if(!same)this.record(q.t,'NEAR','Large order near price',fields);
     }
+    // The arrow of a waiting order points the other way than the open trade.
+    if(d.turn==='any'&&d.open?.side===-w.side){
+      if(this.turnTo(w.side,fields,null,'big '+(w.side>0?'buy':'sell')+' order '+w.dist.toFixed(2)+' away')){
+        d.walls[w.wall]='entered';this.use(w);return;
+      }
+    }
     if(d.walls[w.wall]==='entered'){this.use(w);return}
     if(d.mode!=='visible')return;
     const plan=this.plan(w.side);
@@ -361,7 +398,7 @@ export class Terminal{
     d.walls[w.wall]='entered';this.use(w);
     this.enter(fields,plan,plan.entry,'Visible '+sideName(w.side)+' order · '+w.dist.toFixed(2)+' away');
   }
-  close(reason){
+  close(reason,more={}){
     const d=this.d,p=d.open,q=this.q;
     if(!p||!q)return;
     const exit=price(q,-p.side),pnl=round((exit-p.entry)*p.side*p.qty);
@@ -369,6 +406,6 @@ export class Terminal{
     if(pnl>0)d.wins++;if(pnl<0)d.losses++;if(p.gap)d.uncertain++;
     d.curve.push(d.balance);if(d.curve.length>120)d.curve.shift();
     d.last={...p,exit,pnl,end:q.t,reason};d.open=null;
-    this.record(q.t,'EXIT',reason,{...p,opened:p.t,exit,pnl,balance:d.balance});
+    this.record(q.t,'EXIT',reason,{...p,...more,opened:p.t,exit,pnl,balance:d.balance});
   }
 }
