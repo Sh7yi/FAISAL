@@ -7,10 +7,10 @@ export class Engine{
   on(e,f){(this.cbs[e]??=[]).push(f);return this} emit(e,x){for(const f of this.cbs[e]||[])f(x)}
   rx(E){const d=Date.now()-E;this.lag.push(d);if(this.lag.length>400)this.lag.splice(0,100);this.skew=Math.min(...this.lag.slice(-200));this.delay=d;this.lastEvent=E}
   get now(){return this.vnow??Date.now()-(Number.isFinite(this.skew)?this.skew:0)}
-  snap(b,a,t){this.book.snapshot(b,a,t);this.prevTop=null;this.bookT=t;this.rev++}
-  delta(b,a,t){const B=this.book,p=[B.bb,B.qb,B.ba,B.qa];B.delta(b,a,t,(side,k,o,q)=>{const d=q-o;if(d>0)side>0?this.cur.addB+=d:this.cur.addA+=d;else side>0?this.cur.cutB-=d:this.cur.cutA-=d});this.cur.upd++;
+  snap(b,a,t){this.book.snapshot(b,a,t);this.prevTop=null;this.bookT=t;this.rev++;this.emit('snapshot',t)}
+  delta(b,a,t){const B=this.book,p=[B.bb,B.qb,B.ba,B.qa],updates=this.cbs.depth?[]:null;B.delta(b,a,t,(side,k,o,q)=>{updates?.push([side,k,o,q]);const d=q-o;if(d>0)side>0?this.cur.addB+=d:this.cur.addA+=d;else side>0?this.cur.cutB-=d:this.cur.cutA-=d});this.cur.upd++;
     // Order flow imbalance at the best quotes (Cont, Kukanov and Stoikov).
-    if(p[0]&&p[2]&&B.bb&&B.ba)this.cur.ofi+=(B.bb>=p[0]?B.qb:0)-(B.bb<=p[0]?p[1]:0)-(B.ba<=p[2]?B.qa:0)+(B.ba>=p[2]?p[3]:0);this.bookT=t;this.rev++}
+    if(p[0]&&p[2]&&B.bb&&B.ba)this.cur.ofi+=(B.bb>=p[0]?B.qb:0)-(B.bb<=p[0]?p[1]:0)-(B.ba<=p[2]?B.qa:0)+(B.ba>=p[2]?p[3]:0);this.bookT=t;this.rev++;if(updates)this.emit('depth',updates)}
   // recTo: the newest trade restored from the recording. A market that resends recent trades on connection must not count them twice.
   restore(T){const g=this.trades.a.reduce((m,x)=>Math.min(m,x.t),1/0),K=T.filter(x=>x.t<g);this.recTo=K.length?K.at(-1).t:0;this.trades.a=[...K,...this.trades.a];return K.length}
   trade(x){if(!(x.p>0&&x.q>0)||x.t<=(this.recTo||0))return;const k=Math.round(x.p*100);if(this.book.ready&&!this.book.crossed)x.m=this.book.mid/100;this.trades.push(x);/* some exchanges resend older trades after a new one: keep the order of time */{const A=this.trades.a;let i=A.length-1;while(i>0&&A[i-1].t>x.t){A[i]=A[i-1];i--}A[i]=x}if(!(this.last?.t>x.t))this.last=x;const m=Math.floor(x.t/6e4)*6e4;let r=this.mins.get(m);if(!r||r.src==='kline'&&!r.live){const old=r;r=newBar(m,x.p);r.live=true;r.full=this.joined>0&&m>=this.joined;if(old){r.k=old}this.mins.set(m,r)}addTrade(r,x.p,x.q,x.s,k);
