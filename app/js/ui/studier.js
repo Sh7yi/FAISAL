@@ -38,7 +38,7 @@ function tick(){
     const e=app.e;
     if(!e||loading)return;
     if(engine!==e){if(engine)store(true);start(e);return}
-    if(e.liq)st.step(e.liq.segs,e.heat.a,e.liq.last);
+    if(e.liq)st.step(e.liq.segs,e.heat.a,e.liq.last,e.trades.a);
     store();
     if(app.page==='studier'&&!document.hidden)draw();
     if(open&&!$('#sheet').hidden&&$('.ps-sheet'))fill(open);else open=null;
@@ -56,7 +56,7 @@ function short(r){
     const t=r.hits?`price came to it ${r.hits===1?'once':r.hits+' times'}`:r.near<1e8?'price came as close as '+f2(r.near):'';
     return `Still waiting, ${span(st.lastT-r.t0)}${t?' · '+t:''}`;
   }
-  const m=r.after[own.h],w=own.h in r.after?`then price ${dir(m)===null?'was not seen':dir(m)===0?'stayed':'went '+way(m)} in ${hn(own.h)}`:`${hn(own.h)} not over yet`;
+  const m=r.after[own.h],w=own.h in r.after?`then price ${dir(m)===null?'was not seen':dir(m)===0?'stayed':'went '+way(m)} in ${hn(own.h)}`:st.lastT<r.t1+own.h*1000?`${hn(own.h)} not over yet`:'loading the price after that';
   return `${END[r.fate][0].toUpperCase()+END[r.fate].slice(1)} after ${span(r.t1-r.t0)} · ${w}`;
 }
 const value=r=>kind(r.fate)==='open'?(r.now===undefined?null:r.now-r.p0):r.after[own.h];
@@ -136,7 +136,7 @@ function fill(id){
   else li(r.t1,k==='used'?`<b>It was filled.</b> Trades used up most of it${r.p1===null?'':`. The price was ${f2(r.p1)}`}.`:
     `<b>It was removed</b>${r.fate==='part'?' after a part of it was filled':r.tr>0?`, after ${fmtQ(r.tr)} oz were filled`:' without being filled'}${r.p1===null?'':`. The price was ${f2(r.p1)}`}.${r.fate==='moved'&&r.to?` A similar order showed up at ${f2(r.to)} right after.`:''}`);
   const cells=k==='open'?[60,300].map(h=>[hn(h)+' after it came',r.came[h],h in r.came,r.t0+h*1000]):AFTER.map(h=>[hn(h)+' later',r.after[h],h in r.after,r.t1+h*1000]);
-  const grid=cells.map(([n,m,ok,t])=>`<div><span>${n}</span><b class="${ok?tone(m):'dim'}">${ok?(dir(m)===null?'not seen':dir(m)===0?'same':(m>0?'↑ ':'↓ ')+f2(Math.abs(m))):'in '+span(t-st.lastT)}</b></div>`).join('');
+  const grid=cells.map(([n,m,ok,t])=>`<div><span>${n}</span><b class="${ok?tone(m):'dim'}">${ok?(dir(m)===null?'not seen':dir(m)===0?'same':(m>0?'↑ ':'↓ ')+f2(Math.abs(m))):t>st.lastT?'in '+span(t-st.lastT):'loading'}</b></div>`).join('');
   const S=st.same(r),g=S.filter(x=>kind(x.fate)==='gone').length,u=S.filter(x=>kind(x.fate)==='used').length,o=st.sum(S,x=>x.after[60]);
   const h=`<h1 class="${col(r.side)}">${name(r.side)} order at ${f2(r.p)}</h1>${chart(r)}<ul class="ps-story">${L.join('')}</ul><h2>${k==='open'?'What the price did after it showed up':'What the price did after it was gone'}</h2><div class="kv">${grid}</div>
     <h2>This price before</h2><p>${S.length?`${S.length} other big order${S.length===1?' was':'s were'} at this price: ${g} removed, ${u} filled, ${S.length-g-u} still there.${o.n?` One minute after they were gone the price was higher ${o.up} times, lower ${o.down} times and the same ${o.same} times.`:''}`:'No other big order was at this price since I watch.'}</p>

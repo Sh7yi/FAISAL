@@ -9,6 +9,9 @@ export const mid=c=>(c.bb+c.ba)/200;
 export function at(H,t){let a=0,z=H.length;while(a<z){const m=a+z>>1;H[m].t<t?a=m+1:z=m}return a}
 // Price at t, only when that moment was really recorded.
 export function priceAt(H,t,slack=2000){const c=H[at(H,t)];return c&&c.t-t<=slack?mid(c):null}
+// For moments without a recorded second (the app was closed): the last real trade before it.
+export function tradeAt(T,t,slack=20000){let a=0,z=T.length;while(a<z){const m=a+z>>1;T[m].t<=t?a=m+1:z=m}const x=T[a-1];return x&&t-x.t<=slack?x.p:null}
+const LOAD=180000; // ATLAS needs a moment to load the trades of a pause
 const before=(H,t,slack=3000)=>{const c=H[at(H,t+1)-1];return c&&t-c.t<=slack?mid(c):null};
 // open: still waiting. gone: taken away. used: filled by trades. lost: could not be watched to the end.
 export const kind=f=>f==='open'?'open':f==='traded'?'used':f==='gone'||f==='part'||f==='moved'?'gone':'lost';
@@ -35,8 +38,8 @@ export class Studier{
     }
     return null;
   }
-  // segs: the big orders. H: recorded seconds, oldest first. last: newest second of the order list.
-  step(segs,H,last){
+  // segs: the big orders. H: recorded seconds, oldest first. last: newest second of the order list. T: real trades.
+  step(segs,H,last,T=[]){
     if(!H.length||!(last>0))return;
     const now=mid(H[H.length-1]),seen=new Set;
     for(const s of segs){
@@ -61,7 +64,7 @@ export class Studier{
     }
     for(const r of this.list){
       if(r.fate==='open'&&!seen.has(r)){r.fate='cut';this.rev++}
-      this.follow(r,H);
+      this.follow(r,H,T);
     }
     if(this.list.length>this.max*1.15)this.trim();
   }
@@ -84,14 +87,15 @@ export class Studier{
     }
   }
   // Moves after it came and after it was gone. A moment that was not recorded stays unknown.
-  follow(r,H){
+  follow(r,H,T=[]){
     if(r.done)return;
     const t=H[H.length-1].t,set=(box,from,base,list)=>{
       let left=0;
       for(const h of list){
         if(h in box)continue;
         if(t<from+h*1000){left++;continue}
-        const p=base===null?null:priceAt(H,from+h*1000);
+        const p=base===null?null:priceAt(H,from+h*1000)??tradeAt(T,from+h*1000);
+        if(p===null&&base!==null){r.miss??=t;if(t-r.miss<LOAD){left++;continue}}
         box[h]=p===null?null:r2(p-base);this.rev++;
       }
       return left;

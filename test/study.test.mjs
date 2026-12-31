@@ -63,3 +63,11 @@ test('nothing of ATLAS is changed: the order list and the recording are the same
     const base=C.filter(c=>c.t<=x.t1).at(-1);for(const h of [10,30,60,300]){const c=C.find(c=>c.t>=x.t1+h*1000);if(c)A.ok(Math.abs(r.after[h]-(mid(c)-mid(base)))<.0101,`${h}`);else A.ok(!(h in r.after))}}
   A.ok(n>50,n+' orders checked');
 });
+
+test('a pause: the real trades of that time tell what the price did, also when they are loaded later',()=>{
+  const play=(late,trades)=>{const L=new LiqMap,H=[],s=new Studier;for(let i=0;i<700;i++){if(i>45&&i<130)continue;const c=col(i,i<130?3601:3601.8,i>=5&&i<30?{36020:-90}:{});H.push(c);L.feed(c,new Map);s.step(L.segs,H,L.last,Object.freeze(i>=late?trades:[]))}return only(s,36020)[0]};
+  const T1=[{t:T+20000,p:3601},{t:T+55000,p:3601.4},{t:T+88000,p:3600.5},{t:T+95000,p:3609}];
+  for(const late of [0,160]){const r=play(late,T1);A.equal(r.after[10],0);A.equal(r.after[30],.4,'trades from '+late);A.equal(r.after[60],-.5);A.equal(r.after[300],.8);A.equal(r.done,true)}
+  // no trade near that moment: unknown, after a while of waiting
+  const r=play(0,[{t:T+31000,p:3601}]);A.equal(r.after[60],null);A.equal(r.after[300],.8);
+});
