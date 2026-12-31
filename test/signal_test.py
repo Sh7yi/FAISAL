@@ -70,6 +70,20 @@ async def main():
             q=await ctx(OLD); T="document.documentElement.dataset.theme"; x=await q.evaluate(T); await q.evaluate("location.hash='settings'"); await q.wait_for_timeout(700); await q.locator('#oldset').scroll_into_view_if_needed(); await q.screenshot(path='/tmp/e2e/sig_set.png'); await q.locator('#oldset').tap(); await q.locator('#oldset').tap(); await q.wait_for_timeout(5000)
             y=await q.evaluate("localStorage.getItem('atlas.signalMode')"); th=await q.evaluate("JSON.parse(localStorage.getItem('atlas.S')).theme"); await q.evaluate("location.hash='settings'"); await q.wait_for_timeout(600); n=await q.inner_text('#oldset'); print('   ',x,y,th,n,q.er[:2]); ok=y=='"ha"' and th=='light' and 'newer' in n and not q.er; await q.context.close(); return ok
         await t('Settings: the settings from before the Bot Terminal come back',a)
+        async def a():
+            q=await ctx(OLD.replace("min:10,minMs:1000","min:5,minMs:0").replace("paused:true","paused:false")); await q.evaluate("location.hash='terminal'"); await q.wait_for_timeout(9000)
+            L="(d=>({b:d.balance,t:d.trades,p:d.pairs,log:d.log.length,sl:d.sl,tp:d.tp,need:d.need,from:d.from||0,seq:d.seq}))(JSON.parse(localStorage.getItem('atlas.terminal.v1.okx')))"
+            x=await q.evaluate(L); u0=await q.locator('#bt-undo').is_visible(); await q.locator('#bt-reset').scroll_into_view_if_needed()
+            await q.locator('#bt-reset').tap(); await q.wait_for_timeout(300); n1=await q.inner_text('#bt-reset'); await q.screenshot(path='/tmp/e2e/reset1.png'); await q.wait_for_timeout(4600); n2=await q.inner_text('#bt-reset'); one=await q.evaluate(L)
+            await q.locator('#bt-reset').tap(); await q.wait_for_timeout(300); await q.locator('#bt-reset').tap(); await q.wait_for_timeout(250); y=await q.evaluate(L); tot=await q.inner_text('#bt-totals'); await q.screenshot(path='/tmp/e2e/reset2.png')
+            await q.wait_for_timeout(6000); live=await q.evaluate(L)
+            async with q.expect_download(timeout=5000) as dl: await q.locator('#bt-export').tap()
+            rows=open(await (await dl.value).path()).read().splitlines(); first=int(rows[1].split('","')[2])
+            await q.reload(); await q.wait_for_timeout(8000); again=await q.evaluate(L); u1=await q.locator('#bt-undo').is_visible(); await q.locator('#bt-undo').tap(); await q.wait_for_timeout(500); z=await q.evaluate(L); u2=await q.locator('#bt-undo').is_visible()
+            print('   ',x,'\n    one tap',n1,'/',n2,one['t'],'\n    reset',y,tot.replace('\n',' '),'\n    goes on',live,'csv from',first,'\n    undo',z,u0,u1,u2,q.er[:2])
+            ok=not u0 and 'again' in n1 and n2=='Reset trades' and one['t']>=3 and y['b']==10000 and y['t']==0 and y['p']<=1 and y['sl']==1.5 and y['tp']==2.5 and y['need']==1 and live['p']>0 and first>y['from'] and again['from']==y['from'] and u1 and not u2 and z['t']>=x['t'] and z['t']>=3 and not q.er
+            await q.context.close(); return ok
+        await t('Reset trades: two taps, settings stay, it goes on counting, undo after reopening brings the trades back',a)
         async def a(): print('   ',g.er[:3]); return not g.er
         await t('no error on the page',a)
         for w,h,th in((320,568,'dark'),(430,932,'light'),(844,390,'dark')):

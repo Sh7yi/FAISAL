@@ -144,3 +144,20 @@ test('settings from before the Bot Terminal come back byte for byte, and the but
   A.equal(restorePreferences(st),'new');A.deepEqual([...m].sort(),[...start].sort());
   A.equal(restorePreferences({getItem:()=>null}),false);
 });
+test('reset: the paper account starts again, settings stay, old rows are never overwritten, undo brings everything back',()=>{
+  const rows=new Map,b=new Terminal(null,()=>{},r=>{A.ok(!rows.has(r.n)||rows.get(r.n)===r,'row '+r.n+' written twice');rows.set(r.n,r)});
+  b.exits(1.5,3,T);b.configure('range',1.5,T);b.configure('min',10,T);
+  come(b,T,1);go(b,T+800,1);b.close('Manual close');come(b,T+2000,-1);go(b,T+2700,-1);
+  const old=JSON.parse(JSON.stringify(b.d));A.equal(old.trades,1);A.equal(old.open.side,-1);
+  const saved=b.reset(T+3000),d=b.d;
+  A.deepEqual([d.balance,d.trades,d.wins,d.losses,d.pairs,d.qualified,d.open,d.last,d.curve,d.flashes.length],[10000,0,0,0,0,0,null,null,[10000],0]);
+  A.deepEqual([d.sl,d.tp,d.range,d.min,d.need,d.fills],[1.5,3,1.5,10,1,true]);
+  A.equal(d.log.length,1);A.equal(d.seq,old.seq+1);A.equal(d.from,old.seq);A.equal(b.recent(),null);
+  A.equal(d.stats[1][3].n+d.stats[-1][3].n+d.filled[1][3].n,0);
+  // it goes on working, also after the page is opened again
+  const c=new Terminal(JSON.parse(JSON.stringify(d)),()=>{},b.archive);come(c,T+4000,-1);go(c,T+4700,-1);A.equal(c.d.open.side,-1);A.equal(c.d.pairs,1);
+  c.exits(2,4,T+4800);A.ok(c.bringBack(saved,T+5000));
+  A.deepEqual([c.d.balance,c.d.trades,c.d.losses,c.d.open.side,c.d.open.gap,c.d.sl,c.d.tp],[old.balance,1,old.losses,-1,true,2,4]);
+  A.deepEqual(c.d.log.slice(-old.log.length),old.log);
+  come(c,T+6000,1);A.equal(c.bringBack('{"v":2}',T),false);A.equal(c.d.trades,1);
+});
