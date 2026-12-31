@@ -155,3 +155,5 @@ more.show=function(){
 };
 if(location.hash==='#studier'||app.page==='more')app.route();
 app.studier={get list(){return st?.list||[]},get error(){return error}};
+// The paper account is a page of its own. When it cannot be loaded, everything else goes on.
+import('./account.js').catch(x=>console.warn('paper account',x));
