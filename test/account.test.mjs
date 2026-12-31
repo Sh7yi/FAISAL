@@ -2,7 +2,7 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
 import {LiqMap} from '../app/js/core/liq.js';
-import {Account,RULE,MONEY,gap,okPts,margin} from '../app/js/core/account.js';
+import {Account,RULE,MONEY,gap,okPts,okOz,margin} from '../app/js/core/account.js';
 
 const MIN=60000,minute=saved=>new Account(saved,MIN);
 const T=Date.UTC(2026,11,31,10),lo=35900,N=300;
@@ -83,9 +83,9 @@ test('points: 1 point is 0.01; the next trade gets them, BUY and SELL the same w
   }
 });
 test('points: wrong numbers are refused, 0 is none, reset keeps them, old accounts start with 100 and 200',()=>{
-  const a=minute();for(const [s,t] of [[19,200],[100,5],[-100,200],[100.5,200],[NaN,200],['100',200],[100,10001],[null,200]])A.equal(a.points(s,t),false);A.deepEqual(a.d.set,{sl:100,tp:200});
-  A.equal(okPts(0)&&okPts(20)&&okPts(10000),true);A.equal(a.points(0,50),true);a.reset();A.deepEqual(a.d.set,{sl:0,tp:50});
-  const old=JSON.parse(JSON.stringify(minute().d));delete old.set;A.deepEqual(minute(old).d.set,{sl:100,tp:200});old.set={sl:-4,tp:'x'};A.deepEqual(minute(old).d.set,{sl:100,tp:200});
+  const a=minute();for(const [s,t] of [[19,200],[100,5],[-100,200],[100.5,200],[NaN,200],['100',200],[100,10001],[null,200]])A.equal(a.points(s,t),false);A.deepEqual(a.d.set,{sl:100,tp:200,min:0});
+  A.equal(okPts(0)&&okPts(20)&&okPts(10000),true);A.equal(a.points(0,50),true);a.reset();A.deepEqual(a.d.set,{sl:0,tp:50,min:0});
+  const old=JSON.parse(JSON.stringify(minute().d));delete old.set;A.deepEqual(minute(old).d.set,{sl:100,tp:200,min:0});old.set={sl:-4,tp:'x'};A.deepEqual(minute(old).d.set,{sl:100,tp:200,min:0});
 });
 test('no stop: goes on below it, and is closed when half of the needed money is left',()=>{
   const acc=minute();acc.points(0,0);const r=play(-1,late(k=>1.55-k*.25),{n:380,acc});const t=r.a.d.trades[0];
@@ -112,4 +112,21 @@ test('the open trade: refused when the price is already there, when it is closed
     A.equal(a.modify(p.id+1,p.sl,p.tp,c),'gone');A.equal(a.modify(p.id,p.sl,p.tp,{...c,t:c.t+9000}),'wait');A.equal(a.modify(p.id,p.sl,p.tp,null),'wait');a.waiting=true;A.equal(a.modify(p.id,p.sl,p.tp,c),'wait');a.waiting=false;
     A.equal(JSON.stringify(p),keep);A.equal(a.modify(p.id,x-d,x+d,c),'');A.equal(minute().modify(1,1,1,c),'gone');
   }
+});
+
+// ---------- how big the order must be ----------
+test('size: only orders of at least that many ounces, for BUY and SELL, waiting or not',()=>{
+  // the order in these plays has 90 oz
+  for(const s of [-1,1])for(const wait of [MIN,0])for(const [min,n] of [[0,1],[90,1],[91,0],[5000,0]]){
+    const acc=new Account(null,wait);A.equal(acc.size(min),true);A.equal(play(s,late(()=>1.55),{n:200,acc}).E.filter(x=>x.type==='open').length,n,`${s} ${wait} ${min}`);
+  }
+  // no waiting: a small order shows up close first, then a big one. Only the big one is used.
+  const L=new LiqMap,H=[],a=new Account,E=[];a.size(100);
+  for(let i=0;i<60;i++){const c=col(i,3603.55,{...(i>=20?{36040:-60}:{}),...(i>=40?{36039:-150}:{})});H.push(c);L.feed(c,new Map);E.push(...a.step(L.segs,H,[],true))}
+  A.deepEqual(E.map(x=>[x.type,x.trade.order.oz,x.trade.t]),[['open',150,T+41000]]);
+});
+test('size: wrong numbers are refused; stop and target, reset and closing ATLAS keep it',()=>{
+  const a=minute();for(const v of [-1,1.5,NaN,'50',5001,null])A.equal(a.size(v),false);A.equal(okOz(0),true);
+  a.size(50);a.points(150,300);A.deepEqual(a.d.set,{sl:150,tp:300,min:50});a.reset();A.equal(a.d.set.min,50);A.deepEqual(minute(JSON.parse(JSON.stringify(a.d))).d.set,{sl:150,tp:300,min:50});
+  const old=JSON.parse(JSON.stringify(a.d));delete old.set.min;A.deepEqual(minute(old).d.set,{sl:150,tp:300,min:0});old.set.min=-3;A.equal(minute(old).d.set.min,0);
 });

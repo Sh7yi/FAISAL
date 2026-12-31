@@ -14,19 +14,22 @@ export function at(H,t){let a=0,z=H.length;while(a<z){const m=a+z>>1;H[m].t<t?a=
 const real=s=>s.b*10;                                   // price of the order in cents
 export const gap=(s,c)=>{const m=(c.bb+c.ba)/2;return s.side>0?m-real(s):real(s)-m}; // cents still missing
 const r2=x=>Math.round(x*100)/100;
-export const fresh=()=>({v:1,start:MONEY.start,balance:MONEY.start,open:null,next:null,last:0,n:0,trades:[],since:0,skipped:0,wait:RULE.wait,set:{sl:RULE.sl,tp:RULE.tp}});
+export const fresh=()=>({v:1,start:MONEY.start,balance:MONEY.start,open:null,next:null,last:0,n:0,trades:[],since:0,skipped:0,wait:RULE.wait,set:{sl:RULE.sl,tp:RULE.tp,min:0}});
 export const okPts=v=>v===0||Number.isInteger(v)&&v>=LIMIT.min&&v<=LIMIT.max; // 0: none
+export const okOz=v=>Number.isInteger(v)&&v>=0&&v<=5000; // smallest order that counts, in ounces. 0: every big order
 // Result of trade p when it is closed at x (cents), after the fee.
 export const money=(p,x)=>r2((x-p.en)*p.side/100*MONEY.oz-MONEY.fee*MONEY.oz);
 export const margin=price=>price*MONEY.oz/MONEY.leverage;
 
 export class Account{
-  constructor(saved,wait=RULE.wait){this.d=saved?.v===1&&Array.isArray(saved.trades)&&Number.isFinite(saved.balance)?saved:fresh();this.d.wait=WAITS.includes(wait)?wait:RULE.wait;const q=this.d.set;if(!q||!okPts(q.sl)||!okPts(q.tp))this.d.set={sl:RULE.sl,tp:RULE.tp};this.seen=new Map;this.waiting=false}
+  constructor(saved,wait=RULE.wait){this.d=saved?.v===1&&Array.isArray(saved.trades)&&Number.isFinite(saved.balance)?saved:fresh();this.d.wait=WAITS.includes(wait)?wait:RULE.wait;const q=this.d.set,ok=q&&okPts(q.sl)&&okPts(q.tp);this.d.set={sl:ok?q.sl:RULE.sl,tp:ok?q.tp:RULE.tp,min:okOz(q?.min)?q.min:0};this.seen=new Map;this.waiting=false}
   reset(){const{wait,set}=this.d;this.d={...fresh(),wait,set};this.seen.clear();this.waiting=false}
   // What an open trade is worth now, after the fee.
   worth(c){const p=this.d.open;return p&&c?money(p,p.side>0?c.bb:c.ba):0}
   // Stop loss and take profit for the next trades, in points. A trade that is open keeps its own.
-  points(sl,tp){if(!okPts(sl)||!okPts(tp))return false;this.d.set={sl,tp};return true}
+  points(sl,tp){if(!okPts(sl)||!okPts(tp))return false;this.d.set={...this.d.set,sl,tp};return true}
+  // Only big orders of at least this many ounces count for the next trades.
+  size(min){if(!okOz(min))return false;this.d.set={...this.d.set,min};return true}
   // New stop and target for the open trade, as prices in cents, null for none. Like MT5 it says no when the
   // price is already there. Returns '' or what is wrong.
   modify(id,sl,tp,c){
@@ -67,9 +70,9 @@ export class Account{
   }
   // Is this the moment? Each order can be used once: the first time the price comes near.
   look(segs,H,i){
-    const c=H[i],b=H[i-1],wait=this.d.wait;
+    const c=H[i],b=H[i-1],wait=this.d.wait,min=this.d.set.min;
     for(const s of segs){
-      if(s.fate!=='open'||s.low||c.t-s.t0<wait)continue;
+      if(s.fate!=='open'||s.low||c.t-s.t0<wait||s.q<min)continue;
       let k=this.seen.get(s.id);
       if(k===true)continue;
       for(let j=at(H,Math.max(s.t0+wait,(k||0)+1));j<i;j++)if(gap(s,H[j])<=RULE.near){k=true;break}
