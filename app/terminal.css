@@ -37,7 +37,7 @@
 .bt-track i{height:5px;border-radius:6px;background:color-mix(in srgb,var(--side) 18%,var(--line));flex:1}
 .bt-track .lit{background:var(--side)}
 .bt-pair span{font-family:var(--mono);font-size:12px}
-#bt-watching{font:12px/1.6 var(--mono);color:var(--dim);padding:10px 0;display:flex;flex-wrap:wrap;gap:2px 14px}
+#bt-watching{font:12px/1.6 var(--mono);color:var(--dim);padding:10px 0;display:flex;flex-wrap:wrap;gap:2px 14px;max-height:158px;overflow-y:auto}
 #bt-latest{border-top:1px solid var(--line);padding-top:10px;font-size:14px}
 .bt-pnl{font:650 22px var(--mono);margin-bottom:8px}
 .bt-trade-grid{gap:7px 10px}
@@ -100,7 +100,7 @@
 }
 
 /* Live price and the nearest standing heatmap level. */
-:root{--near-strip-height:60px}
+:root{--near-strip-height:98px}
 #page>.hp.near-strip{height:var(--near-strip-height);display:flex;align-items:center;padding:4px 9px;gap:4px;border-bottom:1px solid var(--line)}
 .full #page>.hp.near-strip{display:none}
 #near-orders{flex:1;min-width:0;text-align:left}
@@ -130,6 +130,18 @@
 .bt-near select{font-size:13px;padding:0 3px}
 }
 @media(max-height:480px){
-:root{--near-strip-height:45px}
+:root{--near-strip-height:75px}
 .near-signal strong{padding:6px}
 }
+
+.near-status{display:flex;flex-wrap:wrap;gap:1px 16px;margin-top:5px;color:var(--dim);font:12px/1.45 var(--sf);font-variant-numeric:tabular-nums}
+.near-status b{font-weight:600;color:var(--ink)}
+.near-strip .near-status>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-near details{margin-top:8px}
+.bt-near summary{color:var(--gold);font-size:13px;font-weight:600;padding:6px 0}
+#bt-level-list{max-height:290px;overflow:auto;font:12px var(--mono)}
+#bt-level-list table{width:100%}
+#bt-level-list td,#bt-level-list th{text-align:right;padding:7px 2px;font-variant-numeric:tabular-nums}
+#bt-level-list td:first-child,#bt-level-list th:first-child{text-align:left}
+@media(max-width:380px){.near-strip .near-status{font-size:11px}#bt-level-list table{font-size:11px}}
+@media(max-height:480px){.near-strip .near-status{font-size:11px;line-height:1.2;margin-top:2px}.near-strip .near-signal b,.near-strip .near-signal small{line-height:1.25}}

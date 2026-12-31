@@ -5,39 +5,20 @@ const round=x=>Math.round(x*100)/100;
 export const horizons=[3,10,30,60];
 export const sizes=[.001,.1,1,5,10,25,50,100];
 export const ranges=[.10,.25,.50,.75,1,1.5,2,5];
-export const DEFAULT_RANGE=.75;
+import {DEFAULT_RANGE,entryConflict,liveOrderView} from './live-orders.js';
+export {DEFAULT_RANGE};
 const MAX_GAP=3500,GRACE=400,WINDOW=3000;
 export const sideName=s=>s>0?'BUY':'SELL';
 const good=q=>q&&[q.bid,q.ask,q.t].every(ok)&&q.bid>0&&q.ask>q.bid;
 const price=(q,side)=>side>0?q.ask:q.bid;
 const mid=q=>(q.bid+q.ask)/2;
-// The old 5.00 scanner measured from the midpoint. Narrower ranges use the
-// price shown on the heatmap, with a midpoint fallback before the first print.
-const ref=(q,range)=>range===5||!(q.last>0)?mid(q):q.last;
+const ref=q=>q.reference??(q.last>0?q.last:mid(q));
 const near=(q,p,s,range)=>{
   const gap=(ref(q,range)-p)*s;
   return gap>0&&gap<=range+1e-7;
 };
-// Look at the same 10-cent rows as the waiting-order heatmap. Check the
-// underlying book too, since a row can disappear between one-second columns.
 export function nearbyOrder(e,range=DEFAULT_RANGE){
-  const {book:b,liq,last,now}=e;
-  if(!b?.ready||!b.mid||b.crossed||e.stale||!liq?.last||!last?.p||
-     Math.abs(now-b.t)>MAX_GAP||Math.abs(now-last.t)>MAX_GAP||Math.abs(now-liq.last)>3000)
-    return {reason:'Waiting for fresh prices'};
-  const sides=new Map();
-  for(const {s,age} of liq.waiting(liq.last,{p:last.p})){
-    const dist=round((last.p-s.p)*s.side);
-    if(dist<=0||dist>range||s.low||s.fate!=='open')continue;
-    const book=s.side>0?b.b:b.a;
-    let oz=0;
-    for(let k=s.b*10;k<s.b*10+10;k++)oz+=book.get(k)||0;
-    if(!oz||oz+1e-6<.4*s.qm)continue;
-    if(!sides.has(s.side)||dist<sides.get(s.side).dist)
-      sides.set(s.side,{side:s.side,wall:s.id,p:s.p,oz,dist,ms:age,start:s.t0,reference:last.p});
-  }
-  if(sides.size===2)return {reason:'Large orders on both sides'};
-  return sides.values().next().value||{reason:'No large order within '+range.toFixed(2)};
+  return liveOrderView(e,range).signal;
 }
 const key=(s,k)=>s*k;
 const through=(a,x)=>x.s===-a.side&&a.side*(x.p-a.p)<=.00001;
@@ -76,6 +57,7 @@ export class FlashScanner{
         this.active.delete(id);
         if(t<=a.start)continue;
         this.pending.push({...a,t,ms:t-a.start,mid:mid(q),seen:price(q,side),
+          removalConflict:entryConflict(q.signal,side),removedRef:ref(q),
           dist:round(Math.abs(ref(q,this.range)-p)),far:!near(q,p,side,this.range)||!!q.outside?.(side,k)});
       }else if(size-old+1e-7>=this.min&&near(q,p,side,this.range)){
         const level={id,side,p,base:old,oz:size-old,start:t,startDist:round(Math.abs(ref(q,this.range)-p))};
@@ -100,7 +82,7 @@ export function emptyLedger(){
   return {v:1,start:10000,balance:10000,curve:[10000],trades:0,wins:0,losses:0,uncertain:0,
     checked:0,filtered:0,skipped:0,seq:0,log:[],flashes:[],stats:{1:stats(),'-1':stats()},
     open:null,last:null,min:5,minMs:0,sl:1,tp:2,paused:false,alerts:true,first:{},lastEnd:{},pairs:0,qualified:0,
-    range:DEFAULT_RANGE,mode:'pair',waitingByRange:{},walls:{}};
+    range:DEFAULT_RANGE,rangeVersion:2,mode:'pair',waitingByRange:{},walls:{}};
 }
 
 export class Terminal{
@@ -112,8 +94,17 @@ export class Terminal{
       d.waitingByRange={5:d.first};d.first={};d.range=DEFAULT_RANGE;
       d.mode='pair';d.walls={};
     }
+    if(d.rangeVersion!==2){
+      // Respect explicitly selected ranges. Park a pending observation from
+      // the old implicit range so it cannot combine with a new observation.
+      if(d.range===.75&&!d.log.some(r=>r.kind==='SET'&&r.reason?.startsWith('Distance '))){
+        d.waitingByRange[.75]=d.first;d.first=d.waitingByRange[DEFAULT_RANGE]||{};
+        delete d.waitingByRange[DEFAULT_RANGE];d.range=DEFAULT_RANGE;
+      }
+      d.rangeVersion=2;
+    }
     this.scanner=new FlashScanner(d.min,d.range);
-    this.archive=archive;this.notify=notify;this.rev=0;this.dirty=false;this.q=null;this.follow=[];
+    this.archive=archive;this.notify=notify;this.rev=0;this.dirty=!!saved;this.q=null;this.follow=[];
     this.interrupt('Page reopened');
   }
   mark(){this.rev++;this.dirty=true}
@@ -172,7 +163,10 @@ export class Terminal{
       else if((exit-p.tp)*p.side>=0)this.close('Take profit');
     }
     this.measure(q);
-    for(const a of this.scanner.update(q,changes))this.flash(a);
+    const events=this.scanner.update(q,changes);
+    const pending=new Set(events.filter(a=>!a.reason&&a.ms>=d.minMs&&d.first[a.side]&&
+      a.start>=(d.lastEnd[a.side]??0)).map(a=>a.side));
+    for(const a of events)this.flash(a,pending.size>1);
   }
   measure(q){
     this.follow=this.follow.filter(a=>{
@@ -191,13 +185,14 @@ export class Terminal{
       return !(60 in a.moves);
     });
   }
-  flash(a){
+  flash(a,simultaneous=false){
     const d=this.d,q=this.q,s=a.side;
     if(a.ms<d.minMs)return;
     const f={t:a.t,start:a.start,ms:a.ms,p:a.p,oz:a.oz,side:s,base:a.base,mid:a.mid,moves:{},id:++d.checked};
     d.flashes.unshift(f);if(d.flashes.length>150)d.flashes.pop();
     const fields={side:s,p:a.p,oz:a.oz,ms:a.ms,id:f.id,start:a.start,removed:a.t,
-      range:d.range,dist:a.dist,startDist:a.startDist,source:'pair'};
+      range:d.range,dist:a.dist,startDist:a.startDist,source:'pair',removedRef:a.removedRef,
+      reference:ref(q),viaBook:q.viaBook,heatSide:q.signal?.side,heatPrice:q.signal?.p};
     // An overlapping batch of depth changes counts once. A fresh addition
     // at the same price AFTER the prior removal can count immediately.
     const reason=a.reason||(a.start<(d.lastEnd[s]??0)?'Overlapping burst':'');
@@ -216,7 +211,8 @@ export class Terminal{
     delete d.first[s];d.pairs++;
     fields.first=first.id;f.first=first.id;
     const plan=this.plan(s);
-    const blocked=d.mode!=='pair'?'Visible order mode':plan.blocked;
+    const blocked=d.mode!=='pair'?'Visible order mode':simultaneous?'Both sides triggered together':
+      a.removalConflict||entryConflict(q.displayed,s)||plan.blocked;
     f.reason=blocked||'Second '+sideName(s)+' removal';
     if(blocked){
       d.skipped++;f.decision='2 of 2 · No entry';
@@ -230,9 +226,9 @@ export class Terminal{
     if(!q||![-1,1].includes(s))return {blocked:'Waiting for quote'};
     const entry=price(q,s),sl=round(entry-s*d.sl),tp=round(entry+s*d.tp);
     const qty=Math.floor(1000*Math.min(d.balance*.005/d.sl,d.balance/entry))/1000;
-    const blocked=d.paused?'New entries paused':d.open?'Already in paper '+sideName(d.open.side):
+    const blocked=entryConflict(q.signal,s)||(d.paused?'New entries paused':d.open?'Already in paper '+sideName(d.open.side):
       q.ask-q.bid>=d.sl-1e-7?'Price gap reaches fixed stop':
-      !(qty>=.001&&sl>0&&tp>0)?'Check paper balance and distances':'';
+      !(qty>=.001&&sl>0&&tp>0)?'Check paper balance and distances':'');
     return {entry,sl,tp,qty,blocked};
   }
   enter(fields,plan,observed,reason){
@@ -245,7 +241,8 @@ export class Terminal{
   watch(w,active){
     const d=this.d,q=this.q;
     if(!w?.side||!q||w.dist>d.range||w.dist<=0||!w.wall)return;
-    const fields={...w,range:d.range,source:'visible'};
+    if(q.signal&&(q.signal.wall!==w.wall||q.signal.side!==w.side))return;
+    const fields={...w,range:d.range,source:'visible',heatSide:w.side,heatPrice:w.p};
     if(!d.walls[w.wall]){
       const live=new Set([...active.values()].map(s=>s.id));
       for(const id in d.walls)if(!live.has(id))delete d.walls[id];
