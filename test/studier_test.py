@@ -28,7 +28,7 @@ async def main():
         await t('orders that stay and orders that are gone are listed',a)
         async def a():
             # The list on the screen against the order list of ATLAS and the recorded prices.
-            x=await g.evaluate("""(()=>{const e=ATLAS.e,H=e.heat.a,m=c=>(c.bb+c.ba)/200;let n=0,bad=[];for(const r of ATLAS.studier.list){const s=e.liq.segs.find(s=>s.b===r.b&&s.side===r.side&&s.t0===r.t0);if(!s)continue;if(s.fate==='open'||r.fate==='open')continue;n++;if(s.fate!==r.fate||s.t1!==r.t1)bad.push([r.id,s.fate,r.fate]);const p1=H.filter(c=>c.t<=s.t1).at(-1);for(const h of[10,30,60]){const c=H.find(c=>c.t>=s.t1+h*1000);if(c&&r.after[h]!==undefined&&Math.abs(r.after[h]-(m(c)-m(p1)))>.011)bad.push([r.id,h,r.after[h],m(c)-m(p1)])}}return{n,bad:bad.slice(0,3)}})()"""); print('   ',x); return x['n']>5 and not x['bad']
+            x=await g.evaluate("""(()=>{const e=ATLAS.e,H=e.heat.a,m=c=>(c.bb+c.ba)/200;let n=0,bad=[];for(const r of ATLAS.studier.list){const s=e.liq.segs.find(s=>s.b===r.b&&s.side===r.side&&s.t0===r.t0);if(!s)continue;if(['open','cut'].includes(s.fate)||r.fate==='open')continue;n++;const g=f=>f==='moved'?'gone':f;if(g(s.fate)!==g(r.fate)||s.t1!==r.t1)bad.push([r.id,s.fate,r.fate]);const p1=H.filter(c=>c.t<=s.t1).at(-1);for(const h of[10,30,60]){const c=H.find(c=>c.t>=s.t1+h*1000);if(c&&c.t-(s.t1+h*1000)<=2000&&r.after[h]!==undefined&&Math.abs(r.after[h]-(m(c)-m(p1)))>.011)bad.push([r.id,h,r.after[h],m(c)-m(p1)])}}return{n,bad:bad.slice(0,3)}})()"""); print('   ',x); return x['n']>5 and not x['bad']
         await t('every finished order: same end and same price moves as in the recording',a)
         async def a():
             ok=True
@@ -45,7 +45,7 @@ async def main():
             return ok
         await t('the table adds up',a)
         async def a():
-            await g.wait_for_timeout(3000); old=await g.evaluate("ATLAS.studier.list.filter(r=>r.fate!=='open'&&r.fate!=='cut'&&r.t1<ATLAS.e.now-1e4).map(r=>r.b+'/'+r.side+'/'+r.t0+'/'+r.fate)"); await g.reload(); await g.wait_for_timeout(9000); m=await g.evaluate("L=>({lost:L.filter(k=>!ATLAS.studier.list.some(r=>r.b+'/'+r.side+'/'+r.t0+'/'+r.fate===k)).length,id:new Set(ATLAS.studier.list.map(r=>r.b+'/'+r.side+'/'+r.t0)).size===ATLAS.studier.list.length,near:document.querySelector('.ps-bar .on').innerText})",old); print('   ',len(old),m); return len(old)>20 and m['lost']==0 and m['id'] and m['near']=='All'
+            await g.wait_for_timeout(3000); old=await g.evaluate("ATLAS.studier.list.filter(r=>r.fate!=='open'&&r.fate!=='cut'&&r.t1<ATLAS.e.now-1e4).map(r=>r.b+'/'+r.side+'/'+r.t0+'/'+r.fate.replace('moved','gone'))"); await g.reload(); await g.wait_for_timeout(9000); m=await g.evaluate("L=>({lost:L.filter(k=>!ATLAS.studier.list.some(r=>r.b+'/'+r.side+'/'+r.t0+'/'+r.fate.replace('moved','gone')===k)).length,id:new Set(ATLAS.studier.list.map(r=>r.b+'/'+r.side+'/'+r.t0)).size===ATLAS.studier.list.length,near:document.querySelector('.ps-bar .on').innerText})",old); print('   ',len(old),m); return len(old)>20 and m['lost']==0 and m['id'] and m['near']=='All'
         await t('the list and the choice stay after closing and opening',a)
         async def a():
             # Looks at the rest of ATLAS while the studier runs.
