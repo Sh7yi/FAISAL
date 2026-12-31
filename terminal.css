@@ -145,3 +145,7 @@
 #bt-level-list td:first-child,#bt-level-list th:first-child{text-align:left}
 @media(max-width:380px){.near-strip .near-status{font-size:11px}#bt-level-list table{font-size:11px}}
 @media(max-height:480px){.near-strip .near-status{font-size:11px;line-height:1.2;margin-top:2px}.near-strip .near-signal b,.near-strip .near-signal small{line-height:1.25}}
+
+/* Start the paper account again. The second tap is red. */
+.bt-reset{display:flex;gap:10px;margin-top:12px}
+.bt-reset .bt-action[data-sure="1"]{color:#fff;background:var(--dn);border-color:var(--dn)}

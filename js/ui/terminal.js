@@ -53,6 +53,7 @@ function levelList(view){
 }
 const storageKey=v=>'terminal.v1.'+v;
 const archiveKey=v=>'terminal-log.v1.'+v;
+const resetKey=v=>'atlas.terminal-reset.'+v;
 const icon=(i,c)=>`<svg class="bt-symbol" viewBox="0 0 32 32" style="color:var(--${c})" aria-hidden="true">
   <rect width="32" height="32" rx="9" fill="currentColor" opacity=".11"/>
   <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${[
@@ -125,6 +126,7 @@ function layout(d){
     <section class="bt-hero">
       <div class="bt-run"><button id="bt-power"></button><div><small id="bt-state"></small><b id="bt-run-label"></b><span id="bt-clock"></span></div></div>
       <div class="bt-totals" id="bt-totals"></div>
+      <div class="bt-reset"><button id="bt-reset" class="bt-action" type="button">Reset trades</button><button id="bt-undo" class="bt-action" type="button" hidden>Undo reset</button></div>
     </section>
     <section class="bt-panel bt-near">
       <h2>Near price <button data-to="heat">Heatmap ›</button></h2>
@@ -193,7 +195,7 @@ function stageList(bot,status,tm){
     ['Direction','violet',d.pairs+(d.pairs===1?' signal':' signals'),d.need===1?(p?sideName(p.side):'Waiting for one order'):n?Object.keys(d.first).map(k=>sideName(+k)+' 1/2').join(' · '):p?sideName(p.side)+' 2/2':'Waiting for first removal'],
     ['Sizer','teal',p?oz(p.qty):'Ready',p?'Stop risk '+fmt(p.risk):'0.5% risk cap · 1× max'],
     ['Paper executor','up',p?sideName(p.side):d.paused?'Paused':'Flat',p?'Opened '+tm(p.t):'Fixed stop and target'],
-    ['Ledger','blue','#'+d.seq,latest?tm(latest.t)+' · '+latest.kind:'No events yet']
+    ['Ledger','blue','#'+(d.seq-(d.from||0)),latest?tm(latest.t)+' · '+latest.kind:'No events yet']
   ];
   return entries.map(([title,c,label,info],i)=>`<div class="bt-stage">${icon(i,c)}<div><div class="bt-stage-title"><b>${title}</b><small style="color:var(--${c})">${label}</small></div><span>${info}</span></div></div>`).join('');
 }
@@ -245,6 +247,26 @@ export function terminalPage(app,prefsPreserved=true){
   const ledgersPreserved=backupLedgers();
   let engine,bot,root,venue,started=0,sec=10,tab='pairs',owner=false,release,acquiring=false;
   let view=noOrders('Checking orders'),near=view.signal,status='',savedAt=0,error='',lastInfo=0,seen=-1;
+  let sure=0; // a first tap on Reset trades counts for four seconds
+  function resetTrades(){
+    if(Date.now()>sure){sure=Date.now()+4000;setTimeout(render,4050);return}
+    sure=0;
+    const d=bot.d;
+    // Without a copy there would be no way back, so then nothing is reset. An
+    // empty account does not replace the copy of a real one.
+    try{if(d.trades||d.open||!localStorage.getItem(resetKey(venue)))localStorage.setItem(resetKey(venue),JSON.stringify(d))}
+    catch{app.toast('The phone could not save a copy. Nothing was reset.');return}
+    bot.reset(Date.now());lookForCopy();app.toast('Trades are reset. “Undo reset” brings them back.');
+  }
+  function undoReset(){
+    try{
+      if(!bot.bringBack(localStorage.getItem(resetKey(venue)),Date.now()))return;
+      localStorage.removeItem(resetKey(venue));lookForCopy();app.toast('Your trades are back.');
+    }catch(x){app.bug(x)}
+  }
+  // Read once per market, reset and undo; not on every repaint.
+  let copy=false;
+  const lookForCopy=()=>{try{copy=localStorage.getItem(resetKey(venue))!==null}catch{copy=false}};
   const tm=t=>app.tm(t,1);
   const el=id=>root?.querySelector('#bt-'+id);
   const put=(id,html)=>{
@@ -298,7 +320,7 @@ export function terminalPage(app,prefsPreserved=true){
     suspend('Changed market');
     view=noOrders('Checking orders');near=view.signal;engine=e;venue=e.venue;
     bot=new Terminal();bot.d=app.ls.get(storageKey(venue))||emptyLedger();
-    error='';seen=-1;acquire();
+    error='';seen=-1;sure=0;lookForCopy();acquire();
     e.on('trade',x=>{if(owner&&engine===e&&!app.rp&&!document.hidden)bot.trade(x)})
       .on('snapshot',t=>{if(owner&&engine===e)bot.interrupt('Book refreshed',t)})
       .on('gap',()=>{if(owner&&engine===e)bot.interrupt('Feed gap',e.now)})
@@ -390,8 +412,10 @@ export function terminalPage(app,prefsPreserved=true){
     power.dataset.run=running?'on':'off';
     put('power',d.paused?'<svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg>':
       '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg>');
-    for(const input of root.querySelectorAll('input,select,button[type="submit"],#bt-power'))input.disabled=!owner;
+    for(const input of root.querySelectorAll('input,select,button[type="submit"],#bt-power,#bt-reset,#bt-undo'))input.disabled=!owner;
     put('totals',metric('Paper balance',amount(d.balance))+metric('Closed',d.trades)+metric('Wins',d.wins,'up')+metric('Losses',d.losses,'dn'));
+    text('reset',Date.now()<sure?'Tap again to reset':'Reset trades');
+    el('reset').dataset.sure=Date.now()<sure?1:0;el('undo').hidden=!copy;
     put('direction',direction(view,bot,tm));
     const visible=d.mode==='visible';
     const used=near?.wall&&d.walls?.[near.wall]==='entered';
@@ -429,12 +453,12 @@ export function terminalPage(app,prefsPreserved=true){
       const rows=d.log.filter(r=>tab==='all'||(tab==='pairs'?['FIRST','PAIR','SIGNAL','ENTER','NEAR']:['ENTER','EXIT','GAP']).includes(r.kind)).slice(0,35);
       put('log',rows.map(r=>logRow(r,tm,app.esc)).join('')||'<p class="bt-empty">No matching events recorded yet.</p>');
     }
-    text('tail',error||((!prefsPreserved||!ledgersPreserved)&&'Could not back up settings on this device.')||`${d.seq} events · latest 35 matching rows from the last 200 · ${app.tzn()}`);
+    text('tail',error||((!prefsPreserved||!ledgersPreserved)&&'Could not back up settings on this device.')||`${d.seq-(d.from||0)} events · latest 35 matching rows from the last 200 · ${app.tzn()}`);
   }
   async function download(){
     const v=venue,latest=bot.d.log.slice();
     let rows=[];
-    try{rows=await app.DB.range('kv',archiveKey(v),0,Number.MAX_SAFE_INTEGER)}catch{fail()}
+    try{rows=await app.DB.range('kv',archiveKey(v),(bot.d.from||0)+1,Number.MAX_SAFE_INTEGER)}catch{fail()}
     const list=[...new Map([...rows,...latest].map(r=>[r.n,r])).values()].sort((a,b)=>a.n-b.n);
     if(!list.length)return app.toast('No decisions to export yet.');
     const keys=['n','t','kind','side','id','first','start','removed','ms','p','oz','need','filled','entry','sl','tp','qty','risk','slip','exit','pnl','balance','gap','source','range','dist','startDist','reference','viaBook','removedRef','heatSide','heatPrice','wall','reason'];
@@ -477,6 +501,8 @@ export function terminalPage(app,prefsPreserved=true){
       if(owner&&b.id==='bt-old'&&bot.restore(Date.now())){
         save(true);app.toast(bot.d.need===2?'Your old settings are back.':'The new settings are back.');return show();
       }
+      if(owner&&b.id==='bt-reset')resetTrades();
+      if(owner&&b.id==='bt-undo')undoReset();
       if(owner&&b.id==='bt-power')bot.configure('paused',!bot.d.paused,Date.now());
       if(owner&&b.id==='bt-close'&&!block())bot.close('Manual close');
       save(true);render();

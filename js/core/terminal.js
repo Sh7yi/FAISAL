@@ -207,6 +207,28 @@ export class Terminal{
     this.record(t,'SET',(d.need===2?'Old':'New')+' settings are back · '+(d.need===1?'one order':'two orders')+' · filled '+(d.fills?'counts':'does not count'));
     return true;
   }
+  // Starts the paper account again: balance, trades, counts and log. The rule,
+  // distances and switches stay. Numbers go on counting, so older rows in the
+  // device archive are never overwritten. `from` is where this account begins.
+  reset(t){
+    const old=this.d,before=old.before&&{...old.before,first:{},waitingByRange:{}};
+    const saved=JSON.stringify(old);
+    this.d={...emptyLedger(),...Object.fromEntries([...KEEP,'paused','alerts','rangeVersion'].map(k=>[k,old[k]])),
+      ...(before?{before}:{}),walls:old.walls,used:old.used,lastEnd:old.lastEnd,seq:old.seq,from:old.seq};
+    this.follow=[];this.cue=null;this.scan();
+    this.record(t,'SET','Trades were reset · start '+this.d.start.toLocaleString('en-US'));
+    return saved;
+  }
+  // Undo: the account as it was, with the settings of now. The time in between
+  // was not followed, so a trade that was open is marked as uncertain.
+  bringBack(saved,t){
+    const now=this.d,d=typeof saved==='string'?JSON.parse(saved):saved;
+    if(d?.v!==1||!Array.isArray(d.log)||!ok(d.balance))return false;
+    this.d={...d,...Object.fromEntries([...KEEP,'paused','alerts'].map(k=>[k,now[k]])),seq:Math.max(d.seq,now.seq)};
+    this.interrupt('Trades brought back',t);this.scan();
+    this.record(t,'SET','The reset was undone');
+    return true;
+  }
   trade(x){this.scanner.trade(x)}
   quote(q,changes=[]){
     if(!good(q)){this.interrupt('Invalid book');return}
