@@ -5,7 +5,7 @@ import {Engine} from '../app/js/core/engine.js';
 import {backupPreferences} from '../app/js/ui/terminal.js';
 
 const quote=(t,bid=3999.9,ask=4000)=>({t,bid,ask});
-const change=(s,old,size,k=s>0?399900:400100)=>[s,k,old,size];
+const change=(s,old,size,k=s>0?399950:400050)=>[s,k,old,size];
 function pulse(bot,t,s=-1,ms=3000,k,base=0){
   bot.quote(quote(t),[change(s,base,base+10,k)]);
   bot.quote(quote(t+ms),[change(s,base+10,base,k)]);
@@ -45,9 +45,9 @@ test('sell and buy observations have separate pending pairs and survive a page r
 });
 test('a burst at multiple prices or a partial size reduction cannot count twice',()=>{
   const b=new Terminal();
-  b.quote(quote(1000),[change(-1,1,20),change(-1,0,14,400200)]);
+  b.quote(quote(1000),[change(-1,1,20),change(-1,0,14,400060)]);
   b.quote(quote(1700),[change(-1,20,8)]);
-  b.quote(quote(1900),[change(-1,8,1),change(-1,14,0,400200)]);
+  b.quote(quote(1900),[change(-1,8,1),change(-1,14,0,400060)]);
   b.quote(quote(2400));A.equal(b.d.qualified,1);A.equal(b.d.filtered,1);A.equal(b.d.open,null);
 });
 test('same price reappearing immediately after removal counts as a new event',()=>{
@@ -65,9 +65,9 @@ test('ignore pre-existing levels, distant changes, tiny size, over 3 seconds and
 test('do not call an execution a removal, including late prints in the check window',()=>{
   for(const when of [1100,2100]){
     const b=new Terminal();b.quote(quote(1000),[change(-1,0,10)]);
-    if(when<2000)b.trade({s:1,p:4001,t:when});
+    if(when<2000)b.trade({s:1,p:4000.5,t:when});
     b.quote(quote(2000),[change(-1,10,0)]);
-    if(when>2000)b.trade({s:1,p:4001,t:1950});
+    if(when>2000)b.trade({s:1,p:4000.5,t:1950});
     b.quote(quote(2450));A.equal(b.d.filtered,1);A.equal(b.d.qualified,0);
   }
 });
@@ -102,11 +102,11 @@ test('engine publishes actual cent keys and baseline sizes only after applying d
   e.on('snapshot',()=>b.interrupt('Snapshot')).on('depth',u=>{
     seen.push(...u);b.quote(quote(e.book.t,e.book.bb/100,e.book.ba/100),u);
   });
-  e.snap([[3999.9,10]],[[4000,5],[4001,1]],100);
+  e.snap([[3999.9,10]],[[4000,5],[4000.5,1]],100);
   for(const t of [1000,4500]){
-    e.delta([],[[4001,9]],t);e.delta([],[[4001,1]],t+2900);e.delta([],[],t+3400);
+    e.delta([],[[4000.5,9]],t);e.delta([],[[4000.5,1]],t+2900);e.delta([],[],t+3400);
   }
-  A.deepEqual(seen[0],[-1,400100,1,9]);A.equal(b.d.open.side,-1);
+  A.deepEqual(seen[0],[-1,400050,1,9]);A.equal(b.d.open.side,-1);
 });
 
 test('backup preserves first-seen preferences byte for byte and keeps data on the device',()=>{

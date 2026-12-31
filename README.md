@@ -70,16 +70,22 @@ The signal selector on Live and Six screens saves the last choice on this device
 
 Expand **Heikin Ashi** under the prices to see both annotated charts. Timestamps mark when each observation was available. The ring marks a close through a line. Run `node --test test/heikin.test.mjs test/plan.test.mjs` for both directions, gaps, expiry, conflicts and price checks.
 
-## Three-second Bot Terminal
+## Heatmap direction and Bot Terminal
 
 Open [Bot Terminal](https://sh7yi.github.io/FAISAL/#terminal) from More, Orders, Live or Six screens. This separate paper strategy uses the selected exchange's incremental order book. It leaves the Six screens and Heikin Ashi signals alone.
 
-1. Watch for a new increase in resting size, initially at least 5 oz and within 5 price units of the midpoint. Count a return to the previous size or below in up to 3 seconds. A 400 ms check allows late trade reports. Exclude possible fills, overlapping bursts and levels lost from the visible book.
+On [Heatmap](https://sh7yi.github.io/FAISAL/#heat), the banner identifies the closest qualifying large line within **0.75 price units per ounce** of the last trade. This distance stays fixed when you zoom. The line must meet the existing heatmap size test, be visible for at least 10 seconds and still have size in the book. ATLAS checks the latest live data even when you scroll the chart back. The dot appears on the live waiting-orders view. Red above means SELL and green below means BUY. If both sides qualify, neither qualifies, or data is stale, the banner shows WAIT. This describes the order side. It does not establish where the market will go.
+
+Tap the banner to adjust the distance and choose a paper entry rule. **Two removals** is the default. **Visible order** allows one paper entry per continuing qualifying heatmap level while it is present. Turning on that mode can immediately enter a paper position. The two rules share a single position and fixed exits. The log and CSV distinguish the entry sources. One standing level alone never counts as two removals.
+
+1. In Two removals mode, watch for a new increase in resting size, initially at least 5 oz. For the default range, check that it is within 0.75 at appearance and removal using the displayed last price (midpoint before the first print). Count a return to the previous size or below in up to 3 seconds. A 400 ms check allows late trade reports. Exclude possible fills, overlapping bursts and levels lost from the visible book. The original 5.00 option uses the midpoint for this scanner. Each range keeps its own first removal, including the original 5.00 counts on upgrade.
 2. Keep the first qualifying removal on each side, including across refreshes. The next appearance on that side must begin after the first removal. Two ask removals trigger a paper SELL at the next eligible bid. Two bid removals trigger a paper BUY at the ask. Prices can differ. Separate ledgers prevent combining venues.
 3. Default fixed distances are SL 1.00 and TP 2.00 in quote units per ounce. Changes affect future entries only. Size uses the smaller of 0.5% of a simulated 10,000 starting balance (updated after each close) at the stop or 1× exposure. The terminal logs a skipped pair if paused, already in a position, or unable to enter within the stop and size limits.
 4. Keep ATLAS visible and connected during gold hours. Replay and snapshot-only feeds cannot trigger entries. A gap discards unfinished observations and marks any open position uncertain. Exits use the next observed opposite quote, which can cross the fixed level. Fees are excluded. Activity and CSV export are local to this device. The 3/10/30/60-second checks measure midpoint direction after each qualifying removal, independently of simulated returns.
 
-A size decrease in a grouped book cannot establish an individual cancellation or a trader's identity. No broker orders are sent. Run `node --test test/terminal.test.mjs` to check the rules and preference backup.
+A size decrease in a grouped book cannot establish an individual cancellation or a trader's identity. No broker orders are sent. Run `node --test test/terminal.test.mjs test/near-order.test.mjs` to check the rules and preference backup.
+
+The intermediate version with just the original removal terminal is saved on `backup/atlas-before-near-orders-20261231` and `backup/pages-before-near-orders-20261231`. The original rollback target below remains unchanged.
 
 ## Restore point before Bot Terminal
 

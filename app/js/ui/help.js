@@ -25,10 +25,12 @@ const HELP={
   ['Text below it','The same story in words.']],
   tip:'Every trade has a buyer and a seller. “Bought” here means the buyer did not want to wait and paid the price right away.'},
  heat:{line:'Only big orders that are still waiting. Deleted ones disappear by themselves.',rows:[
-  ['Red line above the price','Somebody wants to sell a lot of gold there. The price often slows down or turns around there.'],
-  ['Green line below the price','Somebody wants to buy a lot of gold there. The price often stops falling there for a moment.'],
-  ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. An order that has waited long is more serious than a new one.'],
-  ['The line is gone','The order was used up, or its owner took it away. You do not need it any more.'],
+  ['Near price','The banner follows live prices, even when you scroll back. Tap it to change the distance or paper entry rule in Bot Terminal. The colored dot marks the selected line.'],
+  ['↓ SELL','A large red order is just above price. The distance is measured in price per ounce, independent of zoom.'],
+  ['↑ BUY','A large green order is just below price. Both sides close, no nearby orders or stale data give WAIT.'],
+  ['Paper position','Two removals is the default. Visible order mode can open a simulated position when a single near line qualifies. No orders go to a broker.'],
+  ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. Large orders appear here after 10 seconds. An order may disappear at any time.'],
+  ['The line is gone','The size may have traded or been removed. Bot Terminal saves qualifying events.'],
   ['Dotted part','The app was closed then. The same order was there before and after, so it is most likely still the same one.'],
   ['From left to right','Time. The right side is now. The white line is the price.'],
   ['Show all','Shows every waiting order, also the small and the deleted ones.']],
@@ -75,7 +77,15 @@ app.helpSheet=k=>{const h=HELP[k];if(!h)return;app.sheet(`<h1>How to read this p
 // Puts the line on a page. Chart pages get it above the chart, the live page under it, all others under the title.
 app.helpIn=k=>{if(!HELP[k])return;const p=$('#page');if(!p||app.foc||app.rp||$('.hp',p))return;const h=strip(k);
   if(k==='desk')$('.ds-title',p).insertAdjacentHTML('afterend',h);else if(k==='live'){const f=$('.mods>[data-mod=scalp]:first-child',p);f?f.insertAdjacentHTML('afterend',h):$('.mods',p)?.insertAdjacentHTML('afterbegin',h)}
-  else if(k==='heat'||k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - ${k==='heat'?50:52}px - ${$('.hp',p).offsetHeight}px)`}
+  else if(k==='heat'){
+    const c=$('.cw',p);if(!c)return;
+    p.insertAdjacentHTML('afterbegin','<div class="hp near-strip"><button id="near-orders" aria-label="Near price · open Bot Terminal"></button><button data-help="heat" aria-label="How to read the heatmap">?</button></div>');
+    $('#near-orders',p).onclick=()=>app.go('terminal');
+    $('[data-help="heat"]',p).onclick=()=>app.helpSheet('heat');
+    c.style.height='calc(100% - 50px - var(--near-strip-height))';
+    app.pages.terminal.pulse();return;
+  }
+  else if(k==='foot'){const c=$('.cw',p);if(!c)return;p.insertAdjacentHTML('afterbegin',h);c.style.height=`calc(100% - 52px - ${$('.hp',p).offsetHeight}px)`}
   else if(k==='dom')p.insertAdjacentHTML('afterbegin',h);else if(k==='profile')$('#pi',p)?.insertAdjacentHTML('beforebegin',h);
   else if(k.startsWith('ask:'))$('#nt',p)?.insertAdjacentHTML('afterend',h);
   else{const t=$('.wrap .seg',p)||$('.wrap h1',p);t?.insertAdjacentHTML('afterend',h)}
