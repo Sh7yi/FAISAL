@@ -135,6 +135,7 @@ function layout(d){
         <label>Max distance<select id="bt-range">${options(ranges,d.range||DEFAULT_RANGE,x=>fmt(x)+(x===5?' · original':''))}</select></label>
         <label>Paper entry<select id="bt-mode">${options(['one','two','visible'],entryMode(d),x=>({one:'1 order gone',two:'2 orders gone',visible:'Visible order'})[x])}</select></label>
         <label>Filled orders<select id="bt-fills">${options(['yes','no'],d.fills?'yes':'no',x=>x==='yes'?'Count too':'Do not count')}</select></label>
+        <label>Opposite signal<select id="bt-turn">${options(['any','gone','off'],d.turn||'any',x=>({any:'Close and turn',gone:'Turn on gone only',off:'Keep the trade'})[x])}</select></label>
       </div>
       <p id="bt-rule"></p>
       <details id="bt-levels"><summary id="bt-level-count">Live order levels</summary><div id="bt-level-list"></div></details>
@@ -168,7 +169,7 @@ function layout(d){
             <button id="bt-old" class="bt-action" type="button" hidden></button>
             <p>The distance limit applies to both checks. The heatmap and paper entries use the same live book. When the last trade is over 3.5 seconds old, Mid is the midpoint of the current bid and ask. Stale depth blocks entries. Large orders on both sides give WAIT. A nearby order on the other side blocks an entry. An order counts when it appears near the price and is gone within 3 seconds. A sell order gives SELL, a buy order gives BUY. With “2 orders gone” the second one must appear after the first is gone, and each side keeps its own count.</p>
             <p>Filled orders count too, so the signal comes at once. “Filled” means that trades were seen at that price or the price went through it. With “Do not count” I wait 0.4 seconds for late trade reports and leave those orders out. Several prices that go at the same moment count once. The feed shows sizes, not people, so it cannot prove why an order is gone.</p>
-            <p>A paper sell uses the bid and a paper buy uses the ask. One position at a time. Size is capped at 0.5% of balance at the stop and 1× exposure. A price gap as large as the stop blocks entry. No time exit. The other ATLAS strategies do not vote on this test. A direction describes displayed liquidity and can be wrong.</p>
+            <p>A paper sell uses the bid and a paper buy uses the ask. One position at a time. With “Close and turn” the opposite arrow closes the trade and opens the other one at once, also when a big waiting order makes the arrow. Every turn pays the gap between buy and sell price again. WAIT never closes a trade. Size is capped at 0.5% of balance at the stop and 1× exposure. A price gap as large as the stop blocks entry. No time exit. The other ATLAS strategies do not vote on this test. A direction describes displayed liquidity and can be wrong.</p>
             <p>Only runs with ATLAS visible and connected during gold hours. After a gap, an open position is marked uncertain and checked against the next observed quote. Exchange prices may differ from broker XAUUSD. No fees, real orders or guaranteed fills.</p>
           </details>
         </section>
@@ -282,7 +283,12 @@ export function terminalPage(app,prefsPreserved=true){
   function alert(r){
     if(document.hidden||app.rp||app.hold)return;
     if(r.kind==='FIRST'&&(bot.d.mode==='visible'||Date.now()-lastInfo<5000||bot.d.open))return;
+    // A turn is one message, not two.
+    if(r.kind==='EXIT'&&r.turning)return;
     lastInfo=Date.now();
+    // These two pages show the arrow and the trade; a message would cover them.
+    if(r.turned&&['heat','terminal'].includes(app.page))return;
+    if(r.turned)return app.toast(`Turned to ${sideName(r.side)} · ${fmt(r.entry)} · last trade ${signed(bot.d.last?.pnl)}`,2200);
     const msg=r.kind==='FIRST'?`${sideName(r.side)} order gone · 1 of 2 · ${life(r.ms)}`:
       r.kind==='ENTER'?`Paper ${sideName(r.side)} opened · ${fmt(r.entry)} · SL ${fmt(r.sl)} · TP ${fmt(r.tp)}`:
       `Paper ${sideName(r.side)} closed · ${signed(r.pnl)} · ${r.reason}`;
@@ -299,7 +305,7 @@ export function terminalPage(app,prefsPreserved=true){
       if(root?.isConnected){
         const d=bot.d;
         el('sl').value=fmt(d.sl);el('tp').value=fmt(d.tp);
-        el('range').value=d.range;el('mode').value=entryMode(d);el('fills').value=d.fills?'yes':'no';
+        el('range').value=d.range;el('mode').value=entryMode(d);el('fills').value=d.fills?'yes':'no';el('turn').value=d.turn;
         el('size').value=d.min;el('ms').value=d.minMs;el('alerts').checked=d.alerts;
       }
     }
@@ -420,7 +426,7 @@ export function terminalPage(app,prefsPreserved=true){
     const visible=d.mode==='visible';
     const used=near?.wall&&d.walls?.[near.wall]==='entered';
     const rule=visible?'One paper entry per visible level. '+(used?'This level already triggered.':near?.side?(bot.plan(near.side).blocked||''):'Both sides close means WAIT.'):
-      `One sell order gone = SELL, one buy order gone = BUY. ${d.need===1?'One is enough.':'Two on the same side are needed.'} ${d.fills?'Filled ones count too.':'Filled ones do not count.'}`;
+      `One sell order gone = SELL, one buy order gone = BUY. ${d.need===1?'One is enough.':'Two on the same side are needed.'} ${d.fills?'Filled ones count too.':'Filled ones do not count.'}${({any:' When the arrow turns, the trade turns with it.',gone:' An order gone on the other side turns the trade.'})[d.turn]||''}`;
     const clash=p&&near.side===-p.side;
     const back=el('old');back.hidden=!d.before;
     text('old',d.before?(d.before.need===2?'Back to my old settings (2 orders)':'Back to the new settings (1 order)'):'');
@@ -443,7 +449,7 @@ export function terminalPage(app,prefsPreserved=true){
     const mark=p&&q?(p.side>0?q.bid:q.ask):null;
     const equity=p?(mark?d.balance+(mark-p.entry)*p.side*p.qty:NaN):d.balance;
     put('balance',curve(d)+`<div class="bt-trade-grid">${metric('Start',amount(d.start))}${metric('Equity now',amount(equity))}</div>
-      <p>${d.trades-d.wins-d.losses} flat · ${d.uncertain} closes with gaps · fees excluded</p>`);
+      <p>${d.turns?d.turns+' closed by the opposite signal · ':''}${d.trades-d.wins-d.losses} flat · ${d.uncertain} closes with gaps · fees excluded</p>`);
     text('fixed',`Next entry · SL ${fmt(d.sl)} / TP ${fmt(d.tp)}. Existing levels stay fixed.`);
     for(const b of root.querySelectorAll('[data-sec]'))b.setAttribute('aria-pressed',String(+b.dataset.sec===sec));
     for(const b of root.querySelectorAll('[data-log]'))b.setAttribute('aria-pressed',String(b.dataset.log===tab));
@@ -489,8 +495,8 @@ export function terminalPage(app,prefsPreserved=true){
         else{bot.configure('mode',a.value==='visible'?'visible':'pair',t);if(a.value!=='visible')bot.configure('need',a.value==='one'?1:2,t)}
         pulse();save(true);return render();
       }
-      const k={'bt-range':'range','bt-ms':'minMs','bt-size':'min','bt-alerts':'alerts'}[a.id];
-      if(k){bot.configure(k,k==='alerts'?a.checked:+a.value,Date.now());pulse();save(true);render()}
+      const k={'bt-range':'range','bt-turn':'turn','bt-ms':'minMs','bt-size':'min','bt-alerts':'alerts'}[a.id];
+      if(k){bot.configure(k,k==='alerts'?a.checked:k==='turn'?a.value:+a.value,Date.now());pulse();save(true);render()}
     };
     root.onclick=ev=>{
       const b=ev.target.closest('button');if(!b)return;

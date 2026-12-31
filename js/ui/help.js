@@ -29,7 +29,7 @@ const HELP={
   ['↓ SELL','A big red order waits just above the price, at most 1.00 away. Red always means SELL.'],
   ['↑ BUY','A big green order waits just below the price, at most 1.00 away. Green always means BUY.'],
   ['WAIT','Big orders are close on both sides, or none is close, or the prices are too old.'],
-  ['Open paper SELL','A pretend trade that is open right now, with its time and start price. It keeps its own direction. The big arrow is about this moment, so the two can differ.'],
+  ['Open paper SELL','A pretend trade that is open right now, with its time and start price. When the big arrow turns the other way, it is closed and a new one opens in the direction of the arrow. You can switch that off in Bot Terminal.'],
   ['Mid','Nobody traded for a few seconds, or the price has already moved on. Then I use the middle between the best buyer and the best seller.'],
   ['“Sell 20 oz gone” or “filled”','A sell order appeared near the price and was gone within three seconds: SELL. The same with a buy order: BUY. One is enough, and a filled one counts too. It stays on the screen for five seconds.'],
   ['“Sell 80 oz, 12 min”','How much is waiting, and for how long. Live levels appear on the next depth update. Tap the prices below the chart to see each level separately.'],
