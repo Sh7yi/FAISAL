@@ -1,7 +1,7 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
 import {Engine} from '../app/js/core/engine.js';
-import {Terminal,emptyLedger} from '../app/js/core/terminal.js';
+import {Terminal, oldRule} from '../app/js/core/terminal.js';
 import {liveOrderView,DEFAULT_RANGE} from '../app/js/core/live-orders.js';
 
 const T=Date.UTC(2026,11,31,9,44);
@@ -34,30 +34,30 @@ test('3572.40 with a 65.8 oz sell 0.95 away and distant 95 oz buy uses fresh dep
   A.equal(v.signal.side,-1);A.equal(v.signal.p,3573.35);A.equal(v.signal.dist,.95);
   A.equal(v.signal.oz,65.8);A.equal(v.nearest[1].dist,3.35);
   A.equal(liveOrderView(e,.75).signal.side,undefined);
-  const b=new Terminal();
+  const b=new Terminal(oldRule());
   b.configure('mode','visible',T);
   b.quote({t:T,bid:3572.39,ask:3572.41,signal:v.signal});b.watch(v.signal,v.active);
   A.equal(b.d.open.side,-1);A.equal(b.d.open.entry,3572.39);A.equal(b.d.open.heatPrice,3573.35);
   e.vnow+=4000;A.equal(liveOrderView(e).signal.blocked,true);
 });
 test('two buy removals never open against the displayed nearby sell, matching removals still enter',()=>{
-  const b=new Terminal();pair(screen(),b,1);
+  const b=new Terminal(oldRule());pair(screen(),b,1);
   A.equal(b.d.qualified,2);A.equal(b.d.open,null);
   A.equal(b.d.log[0].kind,'PAIR');A.match(b.d.log[0].reason,/SELL at 3573.35/);
-  const c=new Terminal();pair(screen(),c,-1);
+  const c=new Terminal(oldRule());pair(screen(),c,-1);
   A.equal(c.d.open.side,-1);A.equal(c.d.open.heatSide,-1);
   A.equal(c.d.open.heatPrice,3573.35);A.equal(c.d.open.reference,3572.40);
 });
 test('opposite BUY and conflict on both sides block paper SELL',()=>{
   for(const keepSell of [true,false]){
-    const e=screen(),b=new Terminal();
+    const e=screen(),b=new Terminal(oldRule());
     e.delta([[3571.95,65]],keepSell?[]:[[3573.35,0]],e.now);
     pair(e,b,-1);A.equal(b.d.open,null);A.match(b.d.log[0].reason,keepSell?/both sides/:/BUY/);
   }
 });
 test('a sell at removal or on the displayed frame still blocks a buy during the grace period',()=>{
   for(const atRemoval of [true,false]){
-    const e=screen(),b=new Terminal(),shown=liveOrderView(e).signal;
+    const e=screen(),b=new Terminal(oldRule()),shown=liveOrderView(e).signal;
     if(!atRemoval)e.delta([],[[3573.35,0]],e.now);
     tick(e,b,0,1,12);tick(e,b,1800,1,0);tick(e,b,2250,1,0);
     tick(e,b,2500,1,12);tick(e,b,4500,1,0);
@@ -78,7 +78,7 @@ test('the sixth, smaller but closest wall is shown without a ten-second delay an
   A.equal(liveOrderView(e,DEFAULT_RANGE,second).signal.p,3573.35);
 });
 test('an old paper BUY remains until exit and cannot be mistaken for a new entry in the log',()=>{
-  const b=new Terminal(),e=screen();e.delta([],[[3573.35,0]],T);pair(e,b,1);
+  const b=new Terminal(oldRule()),e=screen();e.delta([],[[3573.35,0]],T);pair(e,b,1);
   A.equal(b.d.open.side,1);
   const open=b.d.open;e.delta([],[[3573.35,65.8]],e.now);
   const v=liveOrderView(e);
@@ -87,7 +87,7 @@ test('an old paper BUY remains until exit and cannot be mistaken for a new entry
 });
 test('automatic .75 moves to 1.00 once, explicit settings, prior counters and exits are preserved',()=>{
   for(const manual of [false,true]){
-    const d=emptyLedger();delete d.rangeVersion;d.range=.75;d.first[1]={id:6};d.sl=2.5;
+    const d=oldRule();delete d.rangeVersion;d.range=.75;d.first[1]={id:6};d.sl=2.5;
     if(manual)d.log.push({kind:'SET',reason:'Distance ≤ 0.75'});
     const b=new Terminal(d);
     A.equal(b.d.range,manual?.75:1);A.equal(b.d.sl,2.5);

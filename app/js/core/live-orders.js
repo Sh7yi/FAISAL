@@ -3,7 +3,7 @@ import {binOf,quantile} from './util.js';
 // Live heatmap, next-order strip and both paper entry paths read this view.
 // Leave the recorded LiqMap and its historical waiting() semantics alone.
 export const DEFAULT_RANGE=1;
-const MAX_AGE=3500;
+const MAX_AGE=3500,LEFT=250;
 const round=x=>Math.round(x*100)/100;
 export const noOrders=reason=>({rows:[],active:new Map(),signal:{blocked:true,reason},reason});
 
@@ -13,7 +13,11 @@ export function orderReference(e){
   const b=e?.book;
   if(!b?.ready||!b.mid||b.crossed||e.stale||!Number.isFinite(e.now)||!Number.isFinite(b.t)||
       Math.abs(e.now-b.t)>MAX_AGE)return null;
-  const viaBook=!(e.last?.p>0&&Number.isFinite(e.last.t)&&Math.abs(e.now-e.last.t)<=MAX_AGE);
+  // A last trade that lies outside the current quotes and is older than them is
+  // history: the price has moved on, so the distance must not start from it.
+  const {p,t}=e.last||{},k=Math.round(p*100);
+  const left=t<b.t-LEFT&&(k<b.bb||k>b.ba);
+  const viaBook=!(p>0&&Number.isFinite(t)&&Math.abs(e.now-t)<=MAX_AGE&&!left);
   return {reference:round(viaBook?b.mid/100:e.last.p),viaBook};
 }
 
@@ -23,12 +27,16 @@ export function liveOrderView(e,range=DEFAULT_RANGE,previous){
   const {reference,viaBook}=ref,{book,liq}=e,t=book.t;
   const rows=[],active=new Map(),nearest={};
   // Keep both sides separate, including when the spread is under ten cents.
-  const bins=new Map();
+  // `at` keeps the real price of the largest order of each row. The middle of
+  // the row made sells look 0.05 too far away and buys 0.05 too near.
+  const bins=new Map(),at=new Map();
   for(const side of [1,-1]){
     for(const [k,q] of side===1?book.b:book.a){
       if(Math.abs(k-book.mid)>2510||!(q>0))continue;
       const key=binOf(k)*side;
       bins.set(key,(bins.get(key)||0)+q);
+      const best=at.get(key);
+      if(!best||q>best[1])at.set(key,[k,q]);
     }
   }
   // Reuse the heatmap threshold, including while a new level is younger
@@ -39,7 +47,7 @@ export function liveOrderView(e,range=DEFAULT_RANGE,previous){
     threshold=v.length>=12?Math.max(5*quantile(v,.5),quantile(v,.97)):5;
   }
   for(const [key,q] of bins){
-    const b=Math.abs(key),side=Math.sign(key),p=(b+.5)/10;
+    const b=Math.abs(key),side=Math.sign(key),p=at.get(key)[0]/100;
     const live=previous?.active.get(key),historic=liq?.act.get(b);
     const saved=historic?.side===side&&historic.fate==='open'&&!historic.low&&
       Math.abs(t-liq.last)<=3000?historic:null;

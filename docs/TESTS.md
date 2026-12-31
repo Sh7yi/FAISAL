@@ -1,3 +1,7 @@
+# Tests of version 4.1
+
+Run on 31 December 2026 with the test exchange. `one-order.test.mjs` covers the one-order rule, filled orders, the 1.00 limit on both sides, expiry, conflicts, restore and 200 random markets that are also played mirrored. `signal_test.py` compares the banner on the screen with the raw order book 240 times and checks both restore buttons. Two tests in `phase3_test.py` had been failing since the heatmap got its new banner: one looked for a list that had moved, the other found trader words in the heatmap help. The test was adapted and the text rewritten.
+
 # Tests of version 4.0
 
 Version 4.0 adds the decision that waits by default, practice trades, the page "Does it make money?", messages to a locked phone, pairing with six numbers and the history collector. The entire suite was run again on it, except `quant_pass.mjs`, which is from 3.0.

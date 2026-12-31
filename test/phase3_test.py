@@ -65,7 +65,9 @@ async def main():
             await go(g,'heat'); await g.evaluate("ATLAS.ch.v.mpp=3000;ATLAS.ch.dirty=true"); await g.wait_for_timeout(600); q=await g.evaluate("(()=>{const c=ATLAS.ch,b=c.cv.getBoundingClientRect(),z=c.lqp.filter(v=>v.y>20&&v.y<c.ph-20&&Math.min(v.x1,c.pw)-Math.max(v.x0,0)>50);for(const v of z){const x=(Math.max(v.x0,0)+Math.min(v.x1,c.pw))/2;if([...c.evp,...c.bub].every(e=>Math.hypot(e.x-x,e.y-v.y)>30))return[b.left+x,b.top+v.y,v.s.p,c.lqp.length]}return null})()"); print('  ',q); await g.touchscreen.tap(q[0],q[1]); await g.wait_for_timeout(700); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return 'order at' in x and 'Was waiting for' in x and 'NaN' not in x and 'undefined' not in x
         await t('a large order on the heatmap opens its life story',a)
         async def a():
-            await g.locator('#lqs [data-l=one]').tap(); await g.wait_for_timeout(500); await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and 'Prices where most orders waited' in x and ('Taken away' in x or 'New in' in x)
+            await g.locator('#lqs [data-l=one]').tap(); await g.wait_for_timeout(500); await g.locator('#lqs [data-l=mode]').tap(); await g.wait_for_timeout(500); m=await g.evaluate("ATLAS.S.heatMode"); await g.locator('#lqs [data-l=mode]').tap(); await g.locator('#lqs [data-l=sheet]').tap(); await g.wait_for_timeout(400); past=g.locator('#order-past'); y=await g.inner_text('#sheet'); live=await past.count()
+            if live: await past.tap(); await g.wait_for_timeout(400)
+            x=await g.inner_text('#sheet'); await g.evaluate('ATLAS.close()'); return m=='chg' and (not live or 'Live order levels' in y) and 'Prices where most orders waited' in x and ('Taken away' in x or 'New in' in x)
         await t('changes view and the list of large orders work',a)
         async def a():
             f=lambda:g.evaluate("(()=>{const c=ATLAS.ch;c.draw();return[c.lqp.map(v=>v.s.fate),c.only(),document.querySelector('#lqs').innerText]})()")
@@ -120,7 +122,7 @@ async def main():
                 if w: bad.append((h,sorted(w)))
                 if h not in('settings','more'):
                     if await g.locator('.hp').count()!=1: no.append(h); continue
-                    await g.locator('.hp').tap(); await g.wait_for_timeout(150); y=await g.inner_text('#sheet'); w=set(m.group(0).lower() for m in r_.finditer(JARGON,y))
+                    await (g.locator('.hp [data-help=heat]') if h=='heat' else g.locator('.hp')).tap(); await g.wait_for_timeout(150); y=await g.inner_text('#sheet'); w=set(m.group(0).lower() for m in r_.finditer(JARGON,y))
                     if w or len(y)<80: bad.append((h+' sheet',sorted(w)))
                     await g.evaluate('ATLAS.close()')
             await go(g,'live')

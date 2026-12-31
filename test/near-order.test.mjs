@@ -1,6 +1,6 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
-import {Terminal,nearbyOrder,emptyLedger} from '../app/js/core/terminal.js';
+import {Terminal, nearbyOrder, oldRule} from '../app/js/core/terminal.js';
 import {Engine} from '../app/js/core/engine.js';
 
 const t=Date.UTC(2026,11,29,10);
@@ -45,7 +45,7 @@ test('green below is BUY, both sides wait, short orders appear immediately and s
 test('a standing order alone never counts as a removal, visible mode enters only once across exit and reload',()=>{
   for(const s of [-1,1]){
     const e=market(s===1?{buy:3575.45,sell:3577.95}:{}),w=nearbyOrder(e);
-    const b=new Terminal();b.quote(q(e.now));b.watch(w,e.liq.act);
+    const b=new Terminal(oldRule());b.quote(q(e.now));b.watch(w,e.liq.act);
     A.equal(b.d.open,null);A.equal(b.d.checked,0);A.equal(b.d.log[0].kind,'NEAR');
     b.configure('mode','visible',e.now);b.configure('paused',true,e.now);b.watch(w,e.liq.act);
     A.equal(b.d.open,null);b.configure('paused',false,e.now);b.watch(w,e.liq.act);
@@ -58,15 +58,15 @@ test('a standing order alone never counts as a removal, visible mode enters only
   }
 });
 test('both removals must be close at arrival and removal, measured from the last trade',()=>{
-  const b=new Terminal();
+  const b=new Terminal(oldRule());
   b.configure("range",.75,t-1);blink(b,t,357696);blink(b,t+3600,357695,-1,3576.19);
   A.equal(b.d.qualified,0);
   blink(b,t+7200);A.ok(b.d.first[-1]);A.equal(b.d.open,null);
   blink(b,t+10800);A.equal(b.d.open.side,-1);
-  const c=new Terminal();blink(c,t,357545,1);blink(c,t+3600,357545,1);A.equal(c.d.open.side,1);
+  const c=new Terminal(oldRule());blink(c,t,357545,1);blink(c,t+3600,357545,1);A.equal(c.d.open.side,1);
 });
 test('old 5.00 first removal is parked and preserved, other distance counters stay separate',()=>{
-  const d=emptyLedger();delete d.range;delete d.mode;delete d.waitingByRange;delete d.walls;
+  const d=oldRule();delete d.range;delete d.mode;delete d.waitingByRange;delete d.walls;
   d.first[-1]={id:123,side:-1,p:3580,removed:t};d.sl=1.3;d.tp=2.1;
   const b=new Terminal(d);A.equal(b.d.sl,1.3);A.equal(b.d.range,1);A.deepEqual(b.d.first,{});
   blink(b,t);A.ok(!b.d.open);
@@ -77,7 +77,7 @@ test('old 5.00 first removal is parked and preserved, other distance counters st
 });
 
 test('a move after disappearance cannot disqualify a close removal',()=>{
-  const b=new Terminal();
+  const b=new Terminal(oldRule());
   b.quote(q(t),[[-1,357695,0,42]]);
   b.quote(q(t+3000),[[-1,357695,42,0]]);
   b.quote(q(t+3400,3575.8));

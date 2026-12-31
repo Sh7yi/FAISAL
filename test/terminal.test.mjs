@@ -1,6 +1,6 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
-import {Terminal} from '../app/js/core/terminal.js';
+import {Terminal, oldRule} from '../app/js/core/terminal.js';
 import {Engine} from '../app/js/core/engine.js';
 import {backupPreferences} from '../app/js/ui/terminal.js';
 
@@ -12,12 +12,12 @@ function pulse(bot,t,s=-1,ms=3000,k,base=0){
   bot.quote(quote(t+ms+400));
 }
 function opened(s=-1){
-  const b=new Terminal();
+  const b=new Terminal(oldRule());
   pulse(b,1000,s);pulse(b,4600,s);
   return b;
 }
 for(const s of [-1,1])test((s===1?'BUY':'SELL')+' requires two separate removals, then holds exact SL and TP',()=>{
-  const b=new Terminal(),d=b.d;
+  const b=new Terminal(oldRule()),d=b.d;
   A.ok(b.exits(1.25,3.75,100));pulse(b,1000,s);
   A.equal(d.open,null);A.equal(d.first[s].ms,3000);A.equal(d.log[0].kind,'FIRST');
   pulse(b,4600,s,1900,undefined,2);
@@ -37,34 +37,34 @@ test('stop is observed on the exit side with the actual gap, never a fabricated 
   A.equal(b.d.last.exit,4001.1);A.equal(b.d.last.reason,'Stop loss');A.equal(b.d.losses,1);
 });
 test('sell and buy observations have separate pending pairs and survive a page reopen',()=>{
-  const a=new Terminal();pulse(a,1000);pulse(a,4500,1,500);
+  const a=new Terminal(oldRule());pulse(a,1000);pulse(a,4500,1,500);
   A.equal(a.d.open,null);A.ok(a.d.first[1]);A.ok(a.d.first[-1]);
   const b=new Terminal(JSON.parse(JSON.stringify(a.d)));
   pulse(b,120000,-1,3000);
   A.equal(b.d.open.side,-1);A.equal(b.d.open.first,1);A.ok(b.d.first[1]);
 });
 test('a burst at multiple prices or a partial size reduction cannot count twice',()=>{
-  const b=new Terminal();
+  const b=new Terminal(oldRule());
   b.quote(quote(1000),[change(-1,1,20),change(-1,0,14,400060)]);
   b.quote(quote(1700),[change(-1,20,8)]);
   b.quote(quote(1900),[change(-1,8,1),change(-1,14,0,400060)]);
   b.quote(quote(2400));A.equal(b.d.qualified,1);A.equal(b.d.filtered,1);A.equal(b.d.open,null);
 });
 test('same price reappearing immediately after removal counts as a new event',()=>{
-  const b=new Terminal();b.quote(quote(1000),[change(-1,0,20)]);
+  const b=new Terminal(oldRule());b.quote(quote(1000),[change(-1,0,20)]);
   b.quote(quote(3600),[change(-1,20,0)]);
   b.quote(quote(3700),[change(-1,0,20)]);
   b.quote(quote(6400),[change(-1,20,0)]);
   b.quote(quote(6800));A.equal(b.d.open.side,-1);
 });
 test('ignore pre-existing levels, distant changes, tiny size, over 3 seconds and zero lifetime',()=>{
-  const b=new Terminal();b.quote(quote(500),[change(1,30,0),change(-1,0,3),change(1,0,10,390000)]);
+  const b=new Terminal(oldRule());b.quote(quote(500),[change(1,30,0),change(-1,0,3),change(1,0,10,390000)]);
   pulse(b,1000,1,3001);pulse(b,4600,-1,0);
   A.equal(b.d.checked,0);A.equal(b.d.open,null);
 });
 test('do not call an execution a removal, including late prints in the check window',()=>{
   for(const when of [1100,2100]){
-    const b=new Terminal();b.quote(quote(1000),[change(-1,0,10)]);
+    const b=new Terminal(oldRule());b.quote(quote(1000),[change(-1,0,10)]);
     if(when<2000)b.trade({s:1,p:4000.5,t:when});
     b.quote(quote(2000),[change(-1,10,0)]);
     if(when>2000)b.trade({s:1,p:4000.5,t:1950});
@@ -73,14 +73,14 @@ test('do not call an execution a removal, including late prints in the check win
 });
 test('new baseline after gap, unpriced book, resync and hidden screen cannot create removals',()=>{
   for(const stop of [b=>b.interrupt('sync'),b=>b.quote(quote(1100,4000,3999)),b=>b.quote(quote(5000))]){
-    const b=new Terminal();b.quote(quote(1000),[change(-1,0,10)]);stop(b);
+    const b=new Terminal(oldRule());b.quote(quote(1000),[change(-1,0,10)]);stop(b);
     b.quote(quote(1900),[change(-1,10,0)]);b.quote(quote(2300));A.equal(b.d.checked,0);
   }
   const b=opened();b.interrupt('hidden');A.ok(b.d.open.gap);A.equal(b.d.trades,0);
   b.quote(quote(13000,4001,4001.1));A.equal(b.d.uncertain,1);
 });
 test('entry pause, open position and wider spread prevent another trade',()=>{
-  const b=new Terminal();b.configure('paused',true,100);
+  const b=new Terminal(oldRule());b.configure('paused',true,100);
   pulse(b,1000);pulse(b,4600);A.equal(b.d.open,null);A.equal(b.d.pairs,1);
   b.configure('paused',false,8050);
   b.exits(.1,2,8100);pulse(b,8300);pulse(b,11900);A.equal(b.d.open,null);
@@ -88,17 +88,17 @@ test('entry pause, open position and wider spread prevent another trade',()=>{
   A.equal(a.d.skipped,1);
 });
 test('adjustable minimum lifetime, size and valid fixed distances',()=>{
-  const b=new Terminal();b.configure('minMs',2500,900);pulse(b,1000,1,2000);A.equal(b.d.checked,0);
+  const b=new Terminal(oldRule());b.configure('minMs',2500,900);pulse(b,1000,1,2000);A.equal(b.d.checked,0);
   b.configure('min',25,3600);pulse(b,3700,1);A.equal(b.d.checked,0);
   for(const v of [0,-1,Infinity,NaN,.009,1001])A.equal(b.exits(v,1,9000),false);
 });
 test('direction check compares midpoint after each removal without scoring gaps',()=>{
-  const b=new Terminal();pulse(b,1000);b.quote(quote(7000,3998.9,3999));
+  const b=new Terminal(oldRule());pulse(b,1000);b.quote(quote(7000,3998.9,3999));
   A.equal(b.d.stats[-1][3].follow,1);A.equal(b.d.stats[-1][3].sum,1);
   b.interrupt('delay');b.quote(quote(14000));A.equal(b.d.stats[-1][10].n,0);
 });
 test('engine publishes actual cent keys and baseline sizes only after applying depth updates',()=>{
-  const e=new Engine('okx'),b=new Terminal();const seen=[];
+  const e=new Engine('okx'),b=new Terminal(oldRule());const seen=[];
   e.on('snapshot',()=>b.interrupt('Snapshot')).on('depth',u=>{
     seen.push(...u);b.quote(quote(e.book.t,e.book.bb/100,e.book.ba/100),u);
   });
